@@ -1,13 +1,13 @@
 {
-  "name": "day2 — Daily List",
+  "name": "day2",
   "short_name": "day2",
-  "description": "A calm, offline-ready day-to-day task list, focus tracker, and daily notes app.",
+  "description": "Minimalist day-to-day list app.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f6f4ef",
-  "theme_color": "#2c5f4e",
+  "background_color": "#faf9f6",
+  "theme_color": "#faf9f6",
   "icons": [
     {
       "src": "./icons/icon-192.png",
