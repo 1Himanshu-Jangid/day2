@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="day2 — Black & white day-to-day list app with email profile and backup." />
+  <meta name="description" content="day2 — Black & white day-to-day list app with email profile, score tracking, and backup." />
   <meta name="theme-color" content="#0a0a0a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -33,7 +33,7 @@
 
       <h1 class="auth-title">Your daily list, tied to your email.</h1>
       <p class="auth-desc">
-        Enter your email first to set up your personal space and send backups of your list straight to your inbox anytime.
+        Enter your email first to save your tasks, track your daily score, and send backups straight to your inbox.
       </p>
 
       <form id="auth-form" class="auth-form">
@@ -76,6 +76,11 @@
       </div>
 
       <div class="topbar-actions">
+        <button id="btn-score" class="score-pill" type="button" title="View your to-do score &amp; stats">
+          <span class="score-kicker">SCORE</span>
+          <span id="header-score-val">0</span>
+        </button>
+
         <button id="btn-email-menu" class="email-pill" type="button" title="Save to email &amp; backup">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
@@ -86,21 +91,12 @@
 
         <button id="btn-install" class="btn-outline btn-sm hidden" type="button" title="Install on phone">Install</button>
 
-        <button id="btn-theme" class="icon-btn" type="button" aria-label="Invert black and white theme" title="Switch light / dark">
-          <svg id="icon-sun" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="5" />
-            <line x1="12" y1="1" x2="12" y2="3" />
-            <line x1="12" y1="21" x2="12" y2="23" />
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-            <line x1="1" y1="12" x2="3" y2="12" />
-            <line x1="21" y1="12" x2="23" y2="12" />
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+        <button id="btn-settings" class="icon-btn settings-btn" type="button" aria-label="Settings" title="Settings &amp; App Update">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
-          <svg id="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
+          <span id="update-dot" class="update-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
     </header>
@@ -130,7 +126,7 @@
       <!-- 7-Day Strip -->
       <div id="week-strip" class="week-strip" role="tablist" aria-label="Week days"></div>
 
-      <!-- Progress Bar -->
+      <!-- Progress Bar & Day Score -->
       <div class="progress-row">
         <div class="progress-track">
           <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
@@ -237,6 +233,104 @@
     </main>
   </div>
 
+  <!-- Score & History Modal -->
+  <dialog id="score-modal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="mono-hint">TO-DO SCOREBOARD</span>
+          <h2 id="score-rank-title">Starter</h2>
+        </div>
+        <button id="btn-close-score-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">TOTAL SCORE</span>
+          <strong id="stat-total-points" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">COMPLETED</span>
+          <strong id="stat-total-done" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">TODAY</span>
+          <strong id="stat-today-pct" class="stat-value">0%</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">STREAK</span>
+          <strong id="stat-streak" class="stat-value">0d</strong>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <span>LAST 7 DAYS</span>
+          <span class="mono-hint">+10 normal · +20 high</span>
+        </div>
+        <div id="score-chart" class="score-chart" aria-label="7 day score chart"></div>
+      </div>
+
+      <p class="modal-note">
+        Your score and completed count stay saved under your email profile even if you clear completed tasks.
+      </p>
+    </div>
+  </dialog>
+
+  <!-- Settings Modal (App Update, Theme, Install) -->
+  <dialog id="settings-modal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="mono-hint">SETTINGS</span>
+          <h2>day2 App</h2>
+        </div>
+        <button id="btn-close-settings-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="settings-list">
+        <!-- Update App Section -->
+        <div class="setting-block">
+          <div class="setting-row-info">
+            <strong>App Updates</strong>
+            <span id="app-version-label" class="mono-hint">Version 1.4.0</span>
+          </div>
+          <p class="setting-desc">
+            If you installed day2 on your phone or desktop, tap below to fetch the latest version without losing your saved tasks or score.
+          </p>
+          <button id="btn-update-app" class="btn-solid btn-full" type="button">
+            Check &amp; Update App
+          </button>
+          <p id="update-status-msg" class="update-status-msg"></p>
+        </div>
+
+        <!-- Theme Switch -->
+        <div class="setting-row">
+          <div>
+            <strong>Appearance</strong>
+            <span id="theme-mode-label" class="setting-sub">Light monochrome</span>
+          </div>
+          <button id="btn-theme" class="btn-outline btn-sm" type="button">Invert B&amp;W</button>
+        </div>
+
+        <!-- Install if available -->
+        <div id="settings-install-row" class="setting-row hidden">
+          <div>
+            <strong>Install on Phone</strong>
+            <span class="setting-sub">Add standalone app icon</span>
+          </div>
+          <button id="btn-settings-install" class="btn-outline btn-sm" type="button">Install</button>
+        </div>
+
+        <!-- Quick Links to Score & Email -->
+        <div class="modal-split">
+          <button id="btn-open-score-from-settings" class="btn-outline" type="button">View Score</button>
+          <button id="btn-open-email-from-settings" class="btn-outline" type="button">Email &amp; Backup</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Email & Backup Modal -->
   <dialog id="email-modal" class="modal">
     <div class="modal-card">
@@ -249,12 +343,12 @@
       </div>
 
       <p class="modal-desc">
-        Your tasks are saved offline on this device under this email profile. Send a snapshot directly to your inbox or download a backup anytime.
+        Your tasks and score history are saved offline on this device under this email profile. Send a snapshot to your inbox or download a backup anytime.
       </p>
 
       <div class="modal-actions">
         <button id="btn-send-email" class="btn-solid btn-full" type="button">
-          Email today's list &amp; backup to me
+          Email today's list, score &amp; backup to me
         </button>
         <button id="btn-copy-backup" class="btn-outline btn-full" type="button">
           Copy list + backup to clipboard

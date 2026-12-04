@@ -1,4 +1,5 @@
 (() => {
+  const APP_VERSION = "1.4.0";
   const ACTIVE_EMAIL_KEY = "day2_active_email";
   const PROFILE_PREFIX = "day2_profile_";
   const LEGACY_KEYS = ["day2_v1", "daybook_v1"];
@@ -58,9 +59,64 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   }
 
+  function pointsForTask(task) {
+    return task.high ? 20 : 10;
+  }
+
+  function computeInitialStats(days, routines) {
+    const dailyLog = {};
+    let totalCompleted = 0;
+    let totalPoints = 0;
+
+    for (const [dateKey, day] of Object.entries(days || {})) {
+      let dayDone = 0;
+      let dayPts = 0;
+      for (const t of day.tasks || []) {
+        if (t.done) {
+          dayDone += 1;
+          dayPts += pointsForTask(t);
+        }
+      }
+      const routineDone = day.routineDone || {};
+      for (const r of routines || []) {
+        if (routineDone[r.id]) {
+          dayDone += 1;
+          dayPts += pointsForTask(r);
+        }
+      }
+      if (dayDone > 0) {
+        dailyLog[dateKey] = { completed: dayDone, points: dayPts };
+        totalCompleted += dayDone;
+        totalPoints += dayPts;
+      }
+    }
+
+    return { totalCompleted, totalPoints, dailyLog };
+  }
+
+  function normalizeState(raw) {
+    const days = raw?.days || {};
+    const routines = Array.isArray(raw?.routines) ? raw.routines : [];
+    const stats =
+      raw?.stats && typeof raw.stats.totalPoints === "number"
+        ? {
+            totalCompleted: Number(raw.stats.totalCompleted) || 0,
+            totalPoints: Number(raw.stats.totalPoints) || 0,
+            dailyLog: raw.stats.dailyLog || {},
+          }
+        : computeInitialStats(days, routines);
+
+    return {
+      days,
+      routines,
+      dismissedCarryoverFor: raw?.dismissedCarryoverFor || null,
+      stats,
+    };
+  }
+
   function seedState() {
     const today = toDateKey(new Date());
-    return {
+    return normalizeState({
       days: {
         [today]: {
           focus: "Keep today sharp and focused",
@@ -73,7 +129,7 @@
       },
       routines: [],
       dismissedCarryoverFor: null,
-    };
+    });
   }
 
   function loadProfile(email) {
@@ -81,23 +137,12 @@
     try {
       const existing = localStorage.getItem(key);
       if (existing) {
-        const parsed = JSON.parse(existing);
-        return {
-          days: parsed.days || {},
-          routines: Array.isArray(parsed.routines) ? parsed.routines : [],
-          dismissedCarryoverFor: parsed.dismissedCarryoverFor || null,
-        };
+        return normalizeState(JSON.parse(existing));
       }
-      // Migrate legacy local data into first email profile if present
       for (const legacyKey of LEGACY_KEYS) {
         const legacyRaw = localStorage.getItem(legacyKey);
         if (legacyRaw) {
-          const parsed = JSON.parse(legacyRaw);
-          const migrated = {
-            days: parsed.days || {},
-            routines: Array.isArray(parsed.routines) ? parsed.routines : [],
-            dismissedCarryoverFor: parsed.dismissedCarryoverFor || null,
-          };
+          const migrated = normalizeState(JSON.parse(legacyRaw));
           localStorage.setItem(key, JSON.stringify(migrated));
           return migrated;
         }
@@ -124,6 +169,23 @@
     return state.days[key];
   }
 
+  function recordScoreDelta(dateKey, completedDelta, pointsDelta) {
+    if (!state.stats) state.stats = { totalCompleted: 0, totalPoints: 0, dailyLog: {} };
+    if (!state.stats.dailyLog[dateKey]) {
+      state.stats.dailyLog[dateKey] = { completed: 0, points: 0 };
+    }
+    state.stats.totalCompleted = Math.max(0, state.stats.totalCompleted + completedDelta);
+    state.stats.totalPoints = Math.max(0, state.stats.totalPoints + pointsDelta);
+    state.stats.dailyLog[dateKey].completed = Math.max(
+      0,
+      state.stats.dailyLog[dateKey].completed + completedDelta
+    );
+    state.stats.dailyLog[dateKey].points = Math.max(
+      0,
+      state.stats.dailyLog[dateKey].points + pointsDelta
+    );
+  }
+
   const todayKey = toDateKey(new Date());
   let activeEmail = localStorage.getItem(ACTIVE_EMAIL_KEY) || "";
   let state = activeEmail ? loadProfile(activeEmail) : seedState();
@@ -135,6 +197,7 @@
   let activeFilter = "all";
   let searchQuery = "";
   let deferredInstallPrompt = null;
+  let swRegistration = null;
 
   const el = {
     authScreen: document.getElementById("auth-screen"),
@@ -143,12 +206,13 @@
     authImportFile: document.getElementById("auth-import-file"),
     authFeedback: document.getElementById("auth-feedback"),
     appScreen: document.getElementById("app-screen"),
+    btnScore: document.getElementById("btn-score"),
+    headerScoreVal: document.getElementById("header-score-val"),
     btnEmailMenu: document.getElementById("btn-email-menu"),
     headerEmailLabel: document.getElementById("header-email-label"),
     btnInstall: document.getElementById("btn-install"),
-    btnTheme: document.getElementById("btn-theme"),
-    iconSun: document.getElementById("icon-sun"),
-    iconMoon: document.getElementById("icon-moon"),
+    btnSettings: document.getElementById("btn-settings"),
+    updateDot: document.getElementById("update-dot"),
     dayRelative: document.getElementById("day-relative"),
     btnToday: document.getElementById("btn-today"),
     dayTitle: document.getElementById("day-title"),
@@ -175,6 +239,28 @@
     emptyState: document.getElementById("empty-state"),
     notesInput: document.getElementById("notes-input"),
     saveStatus: document.getElementById("save-status"),
+    // Score modal
+    scoreModal: document.getElementById("score-modal"),
+    scoreRankTitle: document.getElementById("score-rank-title"),
+    btnCloseScoreModal: document.getElementById("btn-close-score-modal"),
+    statTotalPoints: document.getElementById("stat-total-points"),
+    statTotalDone: document.getElementById("stat-total-done"),
+    statTodayPct: document.getElementById("stat-today-pct"),
+    statStreak: document.getElementById("stat-streak"),
+    scoreChart: document.getElementById("score-chart"),
+    // Settings modal
+    settingsModal: document.getElementById("settings-modal"),
+    btnCloseSettingsModal: document.getElementById("btn-close-settings-modal"),
+    appVersionLabel: document.getElementById("app-version-label"),
+    btnUpdateApp: document.getElementById("btn-update-app"),
+    updateStatusMsg: document.getElementById("update-status-msg"),
+    themeModeLabel: document.getElementById("theme-mode-label"),
+    btnTheme: document.getElementById("btn-theme"),
+    settingsInstallRow: document.getElementById("settings-install-row"),
+    btnSettingsInstall: document.getElementById("btn-settings-install"),
+    btnOpenScoreFromSettings: document.getElementById("btn-open-score-from-settings"),
+    btnOpenEmailFromSettings: document.getElementById("btn-open-email-from-settings"),
+    // Email modal
     emailModal: document.getElementById("email-modal"),
     modalEmailTitle: document.getElementById("modal-email-title"),
     btnCloseEmailModal: document.getElementById("btn-close-email-modal"),
@@ -186,13 +272,14 @@
     modalFeedback: document.getElementById("modal-feedback"),
   };
 
+  el.appVersionLabel.textContent = `Version ${APP_VERSION}`;
+
   // --- Theme ---
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
     const isDark = theme === "dark";
-    el.iconSun.classList.toggle("hidden", !isDark);
-    el.iconMoon.classList.toggle("hidden", isDark);
     localStorage.setItem(THEME_KEY, theme);
+    el.themeModeLabel.textContent = isDark ? "Dark monochrome" : "Light monochrome";
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute("content", isDark ? "#080808" : "#0a0a0a");
@@ -201,7 +288,7 @@
 
   applyTheme(localStorage.getItem(THEME_KEY) || "light");
 
-  // --- PWA Install & Service Worker ---
+  // --- PWA Install & Update Service Worker ---
   const isStandalone =
     window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true;
@@ -209,26 +296,73 @@
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    if (!isStandalone) el.btnInstall.classList.remove("hidden");
+    if (!isStandalone) {
+      el.btnInstall.classList.remove("hidden");
+      el.settingsInstallRow.classList.remove("hidden");
+    }
   });
 
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
     el.btnInstall.classList.add("hidden");
+    el.settingsInstallRow.classList.add("hidden");
   });
 
-  el.btnInstall.addEventListener("click", async () => {
+  async function triggerInstall() {
     if (!deferredInstallPrompt) return;
     deferredInstallPrompt.prompt();
     const { outcome } = await deferredInstallPrompt.userChoice;
     if (outcome === "accepted") {
       deferredInstallPrompt = null;
       el.btnInstall.classList.add("hidden");
+      el.settingsInstallRow.classList.add("hidden");
     }
-  });
+  }
+
+  el.btnInstall.addEventListener("click", triggerInstall);
+  el.btnSettingsInstall.addEventListener("click", triggerInstall);
 
   if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then((reg) => {
+        swRegistration = reg;
+        if (reg.waiting) el.updateDot.classList.remove("hidden");
+        reg.addEventListener("updatefound", () => {
+          const worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener("statechange", () => {
+            if (worker.state === "installed" && navigator.serviceWorker.controller) {
+              el.updateDot.classList.remove("hidden");
+            }
+          });
+        });
+      })
+      .catch(() => {});
+  }
+
+  async function checkAndUpdateApp() {
+    el.updateStatusMsg.textContent = "Checking for updates...";
+    try {
+      if (swRegistration) {
+        await swRegistration.update();
+        if (swRegistration.waiting) {
+          swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+        }
+      }
+      // Clear cached static shell files while keeping all localStorage tasks/scores untouched
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys.filter((k) => k.startsWith("day2-app-")).map((k) => caches.delete(k))
+        );
+      }
+      el.updateDot.classList.add("hidden");
+      el.updateStatusMsg.textContent = "App updated. Reloading...";
+      setTimeout(() => window.location.reload(), 450);
+    } catch {
+      el.updateStatusMsg.textContent = "Could not check right now. Try when online.";
+    }
   }
 
   // --- Email / Profile ---
@@ -254,7 +388,7 @@
     }
   }
 
-  // --- Queries ---
+  // --- Queries & Score ---
   function getTasksForDay(dateKey) {
     const day = state.days[dateKey];
     const regular = (day?.tasks || []).map((t) => ({ ...t, isRoutine: false }));
@@ -280,6 +414,68 @@
       }
     }
     return n;
+  }
+
+  function calculateStreak() {
+    let streak = 0;
+    let cursor = todayKey;
+    const log = state.stats?.dailyLog || {};
+    // Allow streak to start from today if completed today, or yesterday if today isn't finished yet
+    if ((log[cursor]?.completed || 0) === 0) {
+      cursor = addDays(todayKey, -1);
+    }
+    while ((log[cursor]?.completed || 0) > 0) {
+      streak += 1;
+      cursor = addDays(cursor, -1);
+    }
+    return streak;
+  }
+
+  function rankForPoints(pts) {
+    if (pts >= 1000) return "Master";
+    if (pts >= 500) return "Sharp";
+    if (pts >= 200) return "Focused";
+    if (pts >= 50) return "Steady";
+    return "Starter";
+  }
+
+  function renderScoreModal() {
+    const stats = state.stats || { totalCompleted: 0, totalPoints: 0, dailyLog: {} };
+    const todayTasks = getTasksForDay(todayKey);
+    const todayDone = todayTasks.filter((t) => t.done).length;
+    const todayPct = todayTasks.length ? Math.round((todayDone / todayTasks.length) * 100) : 0;
+
+    el.scoreRankTitle.textContent = `${rankForPoints(stats.totalPoints)} · ${stats.totalPoints} pts`;
+    el.statTotalPoints.textContent = String(stats.totalPoints);
+    el.statTotalDone.textContent = String(stats.totalCompleted);
+    el.statTodayPct.textContent = `${todayPct}%`;
+    el.statStreak.textContent = `${calculateStreak()}d`;
+
+    // Build 7-day bar chart
+    const days = [];
+    let maxPts = 20;
+    for (let i = 6; i >= 0; i--) {
+      const k = addDays(todayKey, -i);
+      const pts = stats.dailyLog?.[k]?.points || 0;
+      if (pts > maxPts) maxPts = pts;
+      const dow = parseDateKey(k).toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2);
+      days.push({ key: k, pts, dow });
+    }
+
+    el.scoreChart.innerHTML = "";
+    for (const d of days) {
+      const col = document.createElement("div");
+      col.className = "chart-col";
+      const pct = d.pts === 0 ? 4 : Math.max(12, Math.round((d.pts / maxPts) * 100));
+      col.innerHTML = `
+        <span class="chart-val">${d.pts > 0 ? d.pts : ""}</span>
+        <div class="chart-bar-wrap">
+          <div class="chart-bar${d.pts === 0 ? " zero" : ""}" style="height: ${pct}%"></div>
+        </div>
+        <span class="chart-day">${d.dow}</span>
+      `;
+      el.scoreChart.appendChild(col);
+    }
   }
 
   // --- Render ---
@@ -314,6 +510,7 @@
     if (!activeEmail) return;
     const allTasks = getTasksForDay(selectedDate);
 
+    el.headerScoreVal.textContent = String(state.stats?.totalPoints || 0);
     el.dayRelative.textContent = relativeBadge(selectedDate, todayKey);
     el.btnToday.classList.toggle("hidden", selectedDate === todayKey);
     el.dayTitle.textContent = formatDayTitle(selectedDate);
@@ -463,12 +660,18 @@
   // --- Mutations ---
   function toggleTask(task) {
     const day = ensureDay(selectedDate);
+    let nowDone = false;
     if (task.isRoutine) {
-      day.routineDone[task.id] = !day.routineDone[task.id];
+      nowDone = !day.routineDone[task.id];
+      day.routineDone[task.id] = nowDone;
     } else {
       const target = day.tasks.find((t) => t.id === task.id);
-      if (target) target.done = !target.done;
+      if (!target) return;
+      nowDone = !target.done;
+      target.done = nowDone;
     }
+    const pts = pointsForTask(task);
+    recordScoreDelta(selectedDate, nowDone ? 1 : -1, nowDone ? pts : -pts);
     saveState();
     render();
   }
@@ -488,8 +691,10 @@
   function buildEmailSummaryText() {
     const day = state.days[selectedDate] || {};
     const tasks = getTasksForDay(selectedDate);
+    const stats = state.stats || { totalPoints: 0, totalCompleted: 0 };
     const lines = [
       `day2 — ${formatDayTitle(selectedDate)} (${activeEmail})`,
+      `Score: ${stats.totalPoints} pts | Completed: ${stats.totalCompleted} | Streak: ${calculateStreak()}d`,
       day.focus ? `Focus: ${day.focus}` : null,
       "",
       "Tasks:",
@@ -516,11 +721,7 @@
           feedbackEl.textContent = "Enter your email first, then restore.";
           return;
         }
-        state = {
-          days: parsed.days || {},
-          routines: Array.isArray(parsed.routines) ? parsed.routines : [],
-          dismissedCarryoverFor: parsed.dismissedCarryoverFor || null,
-        };
+        state = normalizeState(parsed);
         saveState();
         showScreen();
         feedbackEl.textContent = "Backup restored.";
@@ -691,6 +892,37 @@
     state.dismissedCarryoverFor = todayKey;
     saveState();
     render();
+  });
+
+  // Score Modal
+  el.btnScore.addEventListener("click", () => {
+    renderScoreModal();
+    el.scoreModal.showModal();
+  });
+  el.btnCloseScoreModal.addEventListener("click", () => el.scoreModal.close());
+  el.scoreModal.addEventListener("click", (e) => {
+    if (e.target === el.scoreModal) el.scoreModal.close();
+  });
+
+  // Settings Modal
+  el.btnSettings.addEventListener("click", () => {
+    el.updateStatusMsg.textContent = "";
+    el.settingsModal.showModal();
+  });
+  el.btnCloseSettingsModal.addEventListener("click", () => el.settingsModal.close());
+  el.settingsModal.addEventListener("click", (e) => {
+    if (e.target === el.settingsModal) el.settingsModal.close();
+  });
+  el.btnUpdateApp.addEventListener("click", checkAndUpdateApp);
+  el.btnOpenScoreFromSettings.addEventListener("click", () => {
+    el.settingsModal.close();
+    renderScoreModal();
+    el.scoreModal.showModal();
+  });
+  el.btnOpenEmailFromSettings.addEventListener("click", () => {
+    el.settingsModal.close();
+    el.modalFeedback.textContent = "";
+    el.emailModal.showModal();
   });
 
   // Email & Backup Modal
