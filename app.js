@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "1.4.0";
+  const APP_VERSION = "1.5.0";
   const ACTIVE_EMAIL_KEY = "day2_active_email";
   const PROFILE_PREFIX = "day2_profile_";
   const LEGACY_KEYS = ["day2_v1", "daybook_v1"];
@@ -198,6 +198,7 @@
   let searchQuery = "";
   let deferredInstallPrompt = null;
   let swRegistration = null;
+  let newlyAddedId = null;
 
   const el = {
     authScreen: document.getElementById("auth-screen"),
@@ -213,6 +214,7 @@
     btnInstall: document.getElementById("btn-install"),
     btnSettings: document.getElementById("btn-settings"),
     updateDot: document.getElementById("update-dot"),
+    dayCard: document.querySelector(".day-card"),
     dayRelative: document.getElementById("day-relative"),
     btnToday: document.getElementById("btn-today"),
     dayTitle: document.getElementById("day-title"),
@@ -239,6 +241,7 @@
     emptyState: document.getElementById("empty-state"),
     notesInput: document.getElementById("notes-input"),
     saveStatus: document.getElementById("save-status"),
+    toast: document.getElementById("toast"),
     // Score modal
     scoreModal: document.getElementById("score-modal"),
     scoreRankTitle: document.getElementById("score-rank-title"),
@@ -273,6 +276,30 @@
   };
 
   el.appVersionLabel.textContent = `Version ${APP_VERSION}`;
+
+  let toastTimer = null;
+  function showToast(msg) {
+    if (!el.toast) return;
+    el.toast.textContent = msg;
+    el.toast.classList.add("visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.toast.classList.remove("visible");
+    }, 1800);
+  }
+
+  function animateDaySwitch() {
+    if (!el.dayCard) return;
+    el.dayCard.classList.remove("switching");
+    void el.dayCard.offsetWidth;
+    el.dayCard.classList.add("switching");
+  }
+
+  function bumpScorePill() {
+    el.btnScore.classList.remove("bump");
+    void el.btnScore.offsetWidth;
+    el.btnScore.classList.add("bump");
+  }
 
   // --- Theme ---
   function applyTheme(theme) {
@@ -350,7 +377,6 @@
           swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
         }
       }
-      // Clear cached static shell files while keeping all localStorage tasks/scores untouched
       if ("caches" in window) {
         const keys = await caches.keys();
         await Promise.all(
@@ -359,7 +385,7 @@
       }
       el.updateDot.classList.add("hidden");
       el.updateStatusMsg.textContent = "App updated. Reloading...";
-      setTimeout(() => window.location.reload(), 450);
+      setTimeout(() => window.location.reload(), 400);
     } catch {
       el.updateStatusMsg.textContent = "Could not check right now. Try when online.";
     }
@@ -420,7 +446,6 @@
     let streak = 0;
     let cursor = todayKey;
     const log = state.stats?.dailyLog || {};
-    // Allow streak to start from today if completed today, or yesterday if today isn't finished yet
     if ((log[cursor]?.completed || 0) === 0) {
       cursor = addDays(todayKey, -1);
     }
@@ -451,7 +476,6 @@
     el.statTodayPct.textContent = `${todayPct}%`;
     el.statStreak.textContent = `${calculateStreak()}d`;
 
-    // Build 7-day bar chart
     const days = [];
     let maxPts = 20;
     for (let i = 6; i >= 0; i--) {
@@ -478,7 +502,19 @@
     }
   }
 
-  // --- Render ---
+  // --- Targeted Render Helpers ---
+  function renderProgressAndHeaderStats(allTasks) {
+    el.headerScoreVal.textContent = String(state.stats?.totalPoints || 0);
+    const total = allTasks.length;
+    const done = allTasks.filter((t) => t.done).length;
+    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+    el.progressFill.style.width = `${pct}%`;
+    el.progressLabel.textContent = `${done} / ${total} · ${pct}%`;
+
+    const hasRegularDone = (state.days[selectedDate]?.tasks || []).some((t) => t.done);
+    el.btnClearDone.classList.toggle("hidden", !hasRegularDone);
+  }
+
   function renderWeekStrip() {
     el.weekStrip.innerHTML = "";
     for (let i = 0; i < 7; i++) {
@@ -497,47 +533,12 @@
       btn.setAttribute("role", "tab");
       btn.setAttribute("aria-selected", String(key === selectedDate));
       btn.innerHTML = `<span class="pill-dow">${dow}</span><span class="pill-num">${num}</span><span class="pill-dot"></span>`;
-      btn.addEventListener("click", () => {
-        selectedDate = key;
-        weekAnchor = startOfWeek(key);
-        render();
-      });
+      btn.addEventListener("click", () => switchDay(key));
       el.weekStrip.appendChild(btn);
     }
   }
 
-  function render() {
-    if (!activeEmail) return;
-    const allTasks = getTasksForDay(selectedDate);
-
-    el.headerScoreVal.textContent = String(state.stats?.totalPoints || 0);
-    el.dayRelative.textContent = relativeBadge(selectedDate, todayKey);
-    el.btnToday.classList.toggle("hidden", selectedDate === todayKey);
-    el.dayTitle.textContent = formatDayTitle(selectedDate);
-    el.datePicker.value = selectedDate;
-
-    renderWeekStrip();
-
-    const total = allTasks.length;
-    const done = allTasks.filter((t) => t.done).length;
-    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-    el.progressFill.style.width = `${pct}%`;
-    el.progressLabel.textContent = `${done} / ${total} · ${pct}%`;
-
-    const day = state.days[selectedDate];
-    el.focusInput.value = day?.focus || "";
-    el.notesInput.value = day?.notes || "";
-
-    const pastCount = countUnfinishedPast();
-    const showCarry =
-      selectedDate === todayKey &&
-      pastCount > 0 &&
-      state.dismissedCarryoverFor !== todayKey;
-    el.carryoverBanner.classList.toggle("hidden", !showCarry);
-    if (showCarry) {
-      el.carryoverText.textContent = `${pastCount} unfinished from earlier`;
-    }
-
+  function renderTaskListOnly(allTasks = getTasksForDay(selectedDate)) {
     const q = searchQuery.trim().toLowerCase();
     const filtered = allTasks.filter((t) => {
       if (activeFilter === "active" && t.done) return false;
@@ -553,25 +554,63 @@
     for (const task of filtered) {
       el.taskList.appendChild(createTaskRow(task));
     }
-
-    const hasRegularDone = (state.days[selectedDate]?.tasks || []).some((t) => t.done);
-    el.btnClearDone.classList.toggle("hidden", !hasRegularDone);
+    newlyAddedId = null;
   }
+
+  function render() {
+    if (!activeEmail) return;
+    const allTasks = getTasksForDay(selectedDate);
+
+    el.dayRelative.textContent = relativeBadge(selectedDate, todayKey);
+    el.btnToday.classList.toggle("hidden", selectedDate === todayKey);
+    el.dayTitle.textContent = formatDayTitle(selectedDate);
+    el.datePicker.value = selectedDate;
+
+    renderWeekStrip();
+    renderProgressAndHeaderStats(allTasks);
+
+    const day = state.days[selectedDate];
+    if (document.activeElement !== el.focusInput) {
+      el.focusInput.value = day?.focus || "";
+    }
+    if (document.activeElement !== el.notesInput) {
+      el.notesInput.value = day?.notes || "";
+    }
+
+    const pastCount = countUnfinishedPast();
+    const showCarry =
+      selectedDate === todayKey &&
+      pastCount > 0 &&
+      state.dismissedCarryoverFor !== todayKey;
+    el.carryoverBanner.classList.toggle("hidden", !showCarry);
+    if (showCarry) {
+      el.carryoverText.textContent = `${pastCount} unfinished from earlier`;
+    }
+
+    renderTaskListOnly(allTasks);
+  }
+
+  function switchDay(nextDate) {
+    if (nextDate === selectedDate) return;
+    selectedDate = nextDate;
+    weekAnchor = startOfWeek(nextDate);
+    animateDaySwitch();
+    render();
+  }
+
+  const CHECK_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
   function createTaskRow(task) {
     const li = document.createElement("li");
-    li.className = `task-item${task.done ? " done" : ""}`;
+    li.className = `task-item${task.done ? " done" : ""}${task.id === newlyAddedId ? " entering" : ""}`;
+    li.dataset.taskId = task.id;
 
     const checkBtn = document.createElement("button");
     checkBtn.type = "button";
     checkBtn.className = "check-btn";
     checkBtn.setAttribute("aria-label", task.done ? "Mark incomplete" : "Mark complete");
-    checkBtn.innerHTML = `<span class="check-box">${
-      task.done
-        ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
-        : ""
-    }</span>`;
-    checkBtn.addEventListener("click", () => toggleTask(task));
+    checkBtn.innerHTML = `<span class="check-box">${task.done ? CHECK_SVG : ""}</span>`;
+    checkBtn.addEventListener("click", () => toggleTask(task, li, checkBtn));
 
     const main = document.createElement("div");
     main.className = "task-main";
@@ -609,7 +648,7 @@
     delBtn.className = "del-btn";
     delBtn.setAttribute("aria-label", "Delete task");
     delBtn.textContent = "✕";
-    delBtn.addEventListener("click", () => deleteTask(task));
+    delBtn.addEventListener("click", () => deleteTask(task, li));
 
     li.appendChild(checkBtn);
     li.appendChild(main);
@@ -642,7 +681,7 @@
         }
         saveState();
       }
-      render();
+      renderTaskListOnly();
     }
 
     input.addEventListener("keydown", (e) => {
@@ -651,14 +690,14 @@
         commit();
       } else if (e.key === "Escape") {
         committed = true;
-        render();
+        renderTaskListOnly();
       }
     });
     input.addEventListener("blur", commit);
   }
 
   // --- Mutations ---
-  function toggleTask(task) {
+  function toggleTask(task, liEl, checkBtnEl) {
     const day = ensureDay(selectedDate);
     let nowDone = false;
     if (task.isRoutine) {
@@ -670,13 +709,39 @@
       nowDone = !target.done;
       target.done = nowDone;
     }
+    task.done = nowDone;
+
     const pts = pointsForTask(task);
     recordScoreDelta(selectedDate, nowDone ? 1 : -1, nowDone ? pts : -pts);
     saveState();
-    render();
+
+    // Update row smoothly in-place when active filter still shows it
+    const stillVisible =
+      activeFilter === "all" ||
+      (activeFilter === "active" && !nowDone) ||
+      (activeFilter === "done" && nowDone);
+
+    if (stillVisible && liEl) {
+      liEl.classList.toggle("done", nowDone);
+      checkBtnEl.setAttribute("aria-label", nowDone ? "Mark incomplete" : "Mark complete");
+      const box = checkBtnEl.querySelector(".check-box");
+      if (box) box.innerHTML = nowDone ? CHECK_SVG : "";
+      renderProgressAndHeaderStats(getTasksForDay(selectedDate));
+      renderWeekStrip();
+    } else if (liEl) {
+      liEl.classList.add("exiting");
+      setTimeout(() => render(), 170);
+    } else {
+      render();
+    }
+
+    if (nowDone) {
+      bumpScorePill();
+      showToast(`+${pts} pts`);
+    }
   }
 
-  function deleteTask(task) {
+  function deleteTask(task, liEl) {
     if (task.isRoutine) {
       state.routines = state.routines.filter((r) => r.id !== task.id);
     } else {
@@ -684,7 +749,17 @@
       day.tasks = day.tasks.filter((t) => t.id !== task.id);
     }
     saveState();
-    render();
+
+    if (liEl) {
+      liEl.classList.add("exiting");
+      setTimeout(() => {
+        renderProgressAndHeaderStats(getTasksForDay(selectedDate));
+        renderWeekStrip();
+        renderTaskListOnly();
+      }, 170);
+    } else {
+      render();
+    }
   }
 
   // --- Email Backup Builder ---
@@ -725,6 +800,7 @@
         saveState();
         showScreen();
         feedbackEl.textContent = "Backup restored.";
+        showToast("Backup restored");
       } catch {
         feedbackEl.textContent = "Could not read that backup file.";
       }
@@ -754,9 +830,12 @@
     const text = el.taskInput.value.trim();
     if (!text) return;
 
+    const newId = uid();
+    newlyAddedId = newId;
+
     if (isRepeatDaily) {
       state.routines.push({
-        id: uid(),
+        id: newId,
         text,
         tag: selectedTag,
         high: isHighPriority,
@@ -764,7 +843,7 @@
       });
     } else {
       ensureDay(selectedDate).tasks.push({
-        id: uid(),
+        id: newId,
         text,
         tag: selectedTag,
         high: isHighPriority,
@@ -780,7 +859,11 @@
     el.btnRepeatDaily.classList.remove("active");
     el.btnRepeatDaily.setAttribute("aria-pressed", "false");
     saveState();
-    render();
+
+    const allTasks = getTasksForDay(selectedDate);
+    renderWeekStrip();
+    renderProgressAndHeaderStats(allTasks);
+    renderTaskListOnly(allTasks);
   });
 
   el.tagChips.forEach((chip) => {
@@ -806,13 +889,13 @@
     btn.addEventListener("click", () => {
       activeFilter = btn.dataset.filter;
       el.filterBtns.forEach((b) => b.classList.toggle("active", b === btn));
-      render();
+      renderTaskListOnly();
     });
   });
 
   el.searchInput.addEventListener("input", (e) => {
     searchQuery = e.target.value;
-    render();
+    renderTaskListOnly();
   });
 
   el.btnClearDone.addEventListener("click", () => {
@@ -820,63 +903,75 @@
     day.tasks = day.tasks.filter((t) => !t.done);
     saveState();
     render();
+    showToast("Cleared completed");
   });
 
-  el.btnPrevDay.addEventListener("click", () => {
-    selectedDate = addDays(selectedDate, -1);
-    weekAnchor = startOfWeek(selectedDate);
-    render();
-  });
-
-  el.btnNextDay.addEventListener("click", () => {
-    selectedDate = addDays(selectedDate, 1);
-    weekAnchor = startOfWeek(selectedDate);
-    render();
-  });
-
-  el.btnToday.addEventListener("click", () => {
-    selectedDate = todayKey;
-    weekAnchor = startOfWeek(todayKey);
-    render();
-  });
+  el.btnPrevDay.addEventListener("click", () => switchDay(addDays(selectedDate, -1)));
+  el.btnNextDay.addEventListener("click", () => switchDay(addDays(selectedDate, 1)));
+  el.btnToday.addEventListener("click", () => switchDay(todayKey));
 
   el.datePicker.addEventListener("change", (e) => {
-    if (e.target.value) {
-      selectedDate = e.target.value;
-      weekAnchor = startOfWeek(selectedDate);
-      render();
-    }
+    if (e.target.value) switchDay(e.target.value);
   });
+
+  // Swipe left/right on day card for smooth mobile day switching
+  let touchStartX = 0;
+  let touchStartY = 0;
+  el.dayCard?.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+  el.dayCard?.addEventListener(
+    "touchend",
+    (e) => {
+      if (e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        switchDay(addDays(selectedDate, dx < 0 ? 1 : -1));
+      }
+    },
+    { passive: true }
+  );
 
   el.btnTheme.addEventListener("click", () => {
     const current = document.documentElement.getAttribute("data-theme");
     applyTheme(current === "dark" ? "light" : "dark");
   });
 
+  let focusSaveTimer = null;
   el.focusInput.addEventListener("input", (e) => {
     ensureDay(selectedDate).focus = e.target.value;
-    saveState();
+    clearTimeout(focusSaveTimer);
+    focusSaveTimer = setTimeout(saveState, 220);
   });
 
   let saveTimer = null;
   el.notesInput.addEventListener("input", (e) => {
     el.saveStatus.textContent = "Saving...";
     ensureDay(selectedDate).notes = e.target.value;
-    saveState();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
+      saveState();
       el.saveStatus.textContent = `Saved · ${activeEmail}`;
-    }, 300);
+    }, 280);
   });
 
   el.btnCarryover.addEventListener("click", () => {
     const today = ensureDay(todayKey);
+    let moved = 0;
     for (const [key, day] of Object.entries(state.days)) {
       if (key < todayKey && Array.isArray(day.tasks)) {
         const keep = [];
         for (const t of day.tasks) {
           if (!t.done) {
             today.tasks.push({ ...t, id: uid() });
+            moved += 1;
           } else {
             keep.push(t);
           }
@@ -886,6 +981,7 @@
     }
     saveState();
     render();
+    if (moved > 0) showToast(`Moved ${moved} to today`);
   });
 
   el.btnDismissCarryover.addEventListener("click", () => {
@@ -946,6 +1042,7 @@
     try {
       await navigator.clipboard.writeText(buildEmailSummaryText());
       el.modalFeedback.textContent = "Copied list & backup to clipboard.";
+      showToast("Copied backup");
     } catch {
       el.modalFeedback.textContent = "Clipboard access unavailable here.";
     }

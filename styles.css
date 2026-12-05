@@ -13,6 +13,8 @@
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 18px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -47,8 +49,11 @@ body {
   font-family: var(--font);
   line-height: 1.45;
   touch-action: manipulation;
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.24s var(--ease-out), color 0.24s var(--ease-out);
 }
 
 body {
@@ -57,6 +62,38 @@ body {
 
 .hidden {
   display: none !important;
+}
+
+/* Smooth theme surfaces */
+.auth-card,
+.day-card,
+.focus-card,
+.carryover-banner,
+.add-panel,
+.task-item,
+.notes-card,
+.modal-card,
+.stat-box,
+.chart-card,
+.setting-block,
+.setting-row,
+.day-pill,
+.email-pill,
+.score-pill,
+.icon-btn,
+.btn-solid,
+.btn-outline,
+.chip,
+.segmented,
+.seg-btn,
+.search-wrap {
+  transition:
+    background-color 0.22s var(--ease-out),
+    border-color 0.22s var(--ease-out),
+    color 0.22s var(--ease-out),
+    box-shadow 0.22s var(--ease-out),
+    transform 0.16s var(--ease-out),
+    opacity 0.2s var(--ease-out);
 }
 
 /* Auth / Email Onboarding */
@@ -75,6 +112,7 @@ body {
   border-radius: var(--radius-lg);
   padding: 28px 24px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.08);
+  animation: fadeUp 0.28s var(--ease-out) both;
 }
 
 .auth-brand {
@@ -122,6 +160,7 @@ body {
   font-family: var(--font);
   font-size: 0.96rem;
   outline: none;
+  transition: border-color 0.18s var(--ease-out), background-color 0.22s var(--ease-out);
 }
 
 .auth-input:focus {
@@ -144,7 +183,8 @@ body {
 .app-shell {
   max-width: 680px;
   margin: 0 auto;
-  padding: 18px 16px 64px;
+  padding: 18px 16px 76px;
+  animation: fadeUp 0.24s var(--ease-out) both;
 }
 
 /* Logo & Buttons */
@@ -188,15 +228,20 @@ body {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
 .btn-solid:hover {
   background: var(--ink-hover);
 }
 
-.btn-solid:active {
-  transform: scale(0.98);
+.btn-solid:active,
+.btn-outline:active,
+.icon-btn:active,
+.chip:active,
+.day-pill:active,
+.score-pill:active,
+.email-pill:active {
+  transform: scale(0.96);
 }
 
 .btn-outline {
@@ -314,6 +359,10 @@ body {
   cursor: pointer;
 }
 
+.score-pill.bump {
+  animation: popScale 0.28s var(--ease-spring);
+}
+
 .score-kicker {
   opacity: 0.7;
   font-size: 0.66rem;
@@ -353,6 +402,11 @@ body {
   border-radius: var(--radius-lg);
   padding: 18px;
   margin-bottom: 12px;
+  touch-action: pan-y;
+}
+
+.day-card.switching {
+  animation: dayFade 0.2s var(--ease-out);
 }
 
 .day-top {
@@ -472,6 +526,7 @@ body {
   border-radius: 999px;
   background: currentColor;
   opacity: 0;
+  transition: opacity 0.2s var(--ease-out);
 }
 
 .day-pill.has-tasks .pill-dot {
@@ -495,7 +550,7 @@ body {
 .progress-fill {
   height: 100%;
   background: var(--ink);
-  transition: width 0.25s ease;
+  transition: width 0.32s var(--ease-out);
 }
 
 .progress-label {
@@ -515,6 +570,10 @@ body {
   border-radius: var(--radius-md);
   padding: 10px 14px;
   margin-bottom: 12px;
+}
+
+.focus-card:focus-within {
+  border-color: var(--ink);
 }
 
 .focus-kicker {
@@ -555,6 +614,7 @@ body {
   background: var(--surface);
   font-size: 0.84rem;
   flex-wrap: wrap;
+  animation: fadeUp 0.22s var(--ease-out);
 }
 
 .carryover-actions {
@@ -686,6 +746,10 @@ body {
   color: var(--text-muted);
 }
 
+.search-wrap:focus-within {
+  border-color: var(--ink);
+}
+
 .search-wrap input {
   width: 110px;
   border: none;
@@ -714,7 +778,18 @@ body {
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
-  transition: opacity 0.15s ease, border-color 0.15s ease;
+  will-change: transform, opacity;
+}
+
+.task-item.entering {
+  animation: taskEnter 0.24s var(--ease-out) both;
+}
+
+.task-item.exiting {
+  opacity: 0;
+  transform: translateX(14px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 0.17s var(--ease-out), transform 0.17s var(--ease-out);
 }
 
 .task-item:hover {
@@ -722,7 +797,7 @@ body {
 }
 
 .task-item.done {
-  opacity: 0.55;
+  opacity: 0.56;
 }
 
 .check-btn {
@@ -745,7 +820,7 @@ body {
   display: grid;
   place-items: center;
   color: var(--ink-fg);
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.2s var(--ease-out), border-color 0.2s var(--ease-out), transform 0.2s var(--ease-spring);
 }
 
 .task-item:hover .check-box {
@@ -755,6 +830,11 @@ body {
 .task-item.done .check-box {
   background: var(--ink);
   border-color: var(--ink);
+  transform: scale(1.04);
+}
+
+.check-btn:active .check-box {
+  transform: scale(0.86);
 }
 
 .task-main {
@@ -767,6 +847,7 @@ body {
   font-weight: 500;
   word-break: break-word;
   cursor: text;
+  transition: color 0.2s var(--ease-out);
 }
 
 .task-item.done .task-text {
@@ -822,11 +903,16 @@ body {
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background-color 0.16s var(--ease-out), color 0.16s var(--ease-out), transform 0.12s var(--ease-out);
 }
 
 .del-btn:hover {
   background: var(--surface-2);
   color: var(--text);
+}
+
+.del-btn:active {
+  transform: scale(0.9);
 }
 
 /* Empty State */
@@ -836,6 +922,7 @@ body {
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text-muted);
+  animation: fadeUp 0.22s var(--ease-out);
 }
 
 .empty-state strong {
@@ -856,6 +943,10 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 14px;
+}
+
+.notes-card:focus-within {
+  border-color: var(--ink);
 }
 
 .notes-head {
@@ -898,9 +989,14 @@ body {
   width: calc(100% - 32px);
 }
 
+.modal[open] {
+  animation: modalIn 0.22s var(--ease-out) both;
+}
+
 .modal::backdrop {
   background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(3px);
+  animation: backdropIn 0.22s var(--ease-out) both;
 }
 
 .modal-card {
@@ -1048,7 +1144,7 @@ body {
   border-radius: 5px 5px 2px 2px;
   background: var(--ink);
   opacity: 0.85;
-  transition: height 0.2s ease;
+  transition: height 0.35s var(--ease-out);
 }
 
 .chart-bar.zero {
@@ -1125,6 +1221,97 @@ body {
   color: var(--text-muted);
 }
 
+/* Toast Notification */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 16px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--ink-fg);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  transition: opacity 0.2s var(--ease-out), transform 0.24s var(--ease-out);
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Keyframes */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes taskEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dayFade {
+  from {
+    opacity: 0.65;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes popScale {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @media (max-width: 480px) {
   .week-strip {
     gap: 4px;
@@ -1137,5 +1324,16 @@ body {
   }
   .email-pill {
     max-width: 130px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
