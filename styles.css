@@ -169,7 +169,24 @@ body {
 
 .auth-footer {
   margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   text-align: center;
+}
+
+.auth-tabs {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 14px;
+}
+
+.auth-password-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .auth-feedback {
@@ -389,6 +406,24 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--text-soft);
+  flex-shrink: 0;
+  transition: background-color 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+}
+
+.sync-dot.synced {
+  background: var(--ink);
+}
+
+.sync-dot.syncing {
+  background: var(--text-muted);
+  animation: popScale 0.9s infinite;
 }
 
 .email-pill:hover {
@@ -1184,6 +1219,53 @@ body {
   display: block;
   font-size: 0.76rem;
   color: var(--text-muted);
+}
+
+.cloud-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cloud-input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  outline: none;
+}
+
+.cloud-input:focus {
+  border-color: var(--ink);
+}
+
+.sync-status-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.sync-status-box strong {
+  display: block;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
+
+.sync-status-box .modal-desc {
+  margin: 0;
+}
+
+.utility-links {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 6px;
 }
 
 /* Toast Notification */

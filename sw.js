@@ -1,8 +1,9 @@
-const CACHE_NAME = "day2-app-v6";
+const CACHE_NAME = "day2-app-v7";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./supabase-config.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",

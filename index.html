@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="day2 — Black & white day-to-day list app with email profile, score tracking, and backup." />
+  <meta name="description" content="day2 — Black & white day-to-day list app with automatic email cloud sync and score tracking." />
   <meta name="theme-color" content="#0a0a0a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,8 +19,8 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- First-Step Email Onboarding -->
-  <section id="auth-screen" class="auth-screen hidden" aria-label="Email setup">
+  <!-- First-Step Email Sign-In / Setup -->
+  <section id="auth-screen" class="auth-screen hidden" aria-label="Account setup">
     <div class="auth-card">
       <div class="auth-brand">
         <div class="logo-mark" aria-hidden="true">
@@ -31,10 +31,15 @@
         <span class="logo-word">day2</span>
       </div>
 
-      <h1 class="auth-title">Your daily list, tied to your email.</h1>
-      <p class="auth-desc">
-        Enter your email first to save your tasks, track your daily score, and send backups straight to your inbox.
+      <h1 id="auth-title" class="auth-title">Save your list to your email.</h1>
+      <p id="auth-desc" class="auth-desc">
+        Sign in with your email so your tasks and score automatically sync across your devices.
       </p>
+
+      <div id="auth-mode-tabs" class="segmented auth-tabs hidden" role="group" aria-label="Account mode">
+        <button id="tab-signin" class="seg-btn active" type="button">Sign in</button>
+        <button id="tab-signup" class="seg-btn" type="button">Create account</button>
+      </div>
 
       <form id="auth-form" class="auth-form">
         <label class="field-label" for="auth-email-input">Email address</label>
@@ -46,12 +51,26 @@
           autocomplete="email"
           required
         />
-        <button class="btn-solid btn-full" type="submit">Continue to day2 &rarr;</button>
+
+        <div id="auth-password-wrap" class="auth-password-wrap hidden">
+          <label class="field-label" for="auth-password-input">Password</label>
+          <input
+            id="auth-password-input"
+            class="auth-input"
+            type="password"
+            placeholder="Minimum 6 characters"
+            autocomplete="current-password"
+            minlength="6"
+          />
+        </div>
+
+        <button id="auth-submit-btn" class="btn-solid btn-full" type="submit">Continue &rarr;</button>
       </form>
 
       <div class="auth-footer">
+        <button id="btn-auth-cloud-setup" class="text-action" type="button">Connect Supabase cloud sync</button>
         <label class="text-action">
-          Restore from backup (.json)
+          Restore .json
           <input id="auth-import-file" type="file" accept="application/json,.json" hidden />
         </label>
         <p id="auth-feedback" class="auth-feedback"></p>
@@ -81,17 +100,14 @@
           <span id="header-score-val">0</span>
         </button>
 
-        <button id="btn-email-menu" class="email-pill" type="button" title="Save to email &amp; backup">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-            <polyline points="22,6 12,13 2,6" />
-          </svg>
-          <span id="header-email-label">Save to email</span>
+        <button id="btn-email-menu" class="email-pill" type="button" title="Account &amp; auto-sync status">
+          <span id="sync-dot" class="sync-dot" aria-hidden="true"></span>
+          <span id="header-email-label">Account</span>
         </button>
 
         <button id="btn-install" class="btn-outline btn-sm hidden" type="button" title="Install on phone">Install</button>
 
-        <button id="btn-settings" class="icon-btn settings-btn" type="button" aria-label="Settings" title="Settings &amp; App Update">
+        <button id="btn-settings" class="icon-btn settings-btn" type="button" aria-label="Settings" title="Settings &amp; Cloud Sync">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -257,12 +273,12 @@
       </div>
 
       <p class="modal-note">
-        Your score and completed count stay saved under your email profile even if you clear completed tasks.
+        Your score and completed count stay saved under your email account even if you clear completed tasks.
       </p>
     </div>
   </dialog>
 
-  <!-- Settings Modal (App Update, Theme, Install) -->
+  <!-- Settings Modal (App Update, Supabase Cloud Sync, Theme) -->
   <dialog id="settings-modal" class="modal">
     <div class="modal-card">
       <div class="modal-head">
@@ -274,16 +290,45 @@
       </div>
 
       <div class="settings-list">
+        <!-- Cloud Sync Config -->
+        <div class="setting-block">
+          <div class="setting-row-info">
+            <strong>Auto Cloud Sync (Supabase)</strong>
+            <span id="cloud-config-badge" class="mono-hint">Not connected</span>
+          </div>
+          <p class="setting-desc">
+            Connect your Supabase project so all tasks and scores automatically save and sync across your email account on every device.
+          </p>
+          <form id="supabase-config-form" class="cloud-form">
+            <input
+              id="sb-url-input"
+              class="cloud-input"
+              type="url"
+              placeholder="https://your-project.supabase.co"
+              autocomplete="off"
+            />
+            <input
+              id="sb-key-input"
+              class="cloud-input"
+              type="text"
+              placeholder="Supabase anon / publishable key"
+              autocomplete="off"
+            />
+            <button class="btn-solid btn-full btn-sm" type="submit">Save &amp; Connect Cloud Sync</button>
+          </form>
+          <p id="cloud-config-msg" class="update-status-msg"></p>
+        </div>
+
         <!-- Update App Section -->
         <div class="setting-block">
           <div class="setting-row-info">
             <strong>App Updates</strong>
-            <span id="app-version-label" class="mono-hint">Version 1.6.0</span>
+            <span id="app-version-label" class="mono-hint">Version 1.7.0</span>
           </div>
           <p class="setting-desc">
             If you installed day2 on your phone or desktop, tap below to fetch the latest version without losing your saved tasks or score.
           </p>
-          <button id="btn-update-app" class="btn-solid btn-full" type="button">
+          <button id="btn-update-app" class="btn-outline btn-full" type="button">
             Check &amp; Update App
           </button>
           <p id="update-status-msg" class="update-status-msg"></p>
@@ -307,45 +352,45 @@
           <button id="btn-settings-install" class="btn-outline btn-sm" type="button">Install</button>
         </div>
 
-        <!-- Quick Links to Score & Email -->
+        <!-- Quick Links -->
         <div class="modal-split">
           <button id="btn-open-score-from-settings" class="btn-outline" type="button">View Score</button>
-          <button id="btn-open-email-from-settings" class="btn-outline" type="button">Email &amp; Backup</button>
+          <button id="btn-open-email-from-settings" class="btn-outline" type="button">Account &amp; Sync</button>
         </div>
       </div>
     </div>
   </dialog>
 
-  <!-- Email & Backup Modal -->
+  <!-- Account & Cloud Sync Modal -->
   <dialog id="email-modal" class="modal">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <span class="mono-hint">PROFILE &amp; BACKUP</span>
+          <span class="mono-hint">ACCOUNT &amp; AUTO-SYNC</span>
           <h2 id="modal-email-title">you@gmail.com</h2>
         </div>
         <button id="btn-close-email-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
 
-      <p class="modal-desc">
-        Your tasks and score history are saved offline on this device under this email profile. Send a snapshot to your inbox or download a backup anytime.
-      </p>
+      <div class="sync-status-box">
+        <strong id="sync-status-heading">Checking sync...</strong>
+        <p id="sync-status-detail" class="modal-desc"></p>
+      </div>
 
       <div class="modal-actions">
-        <button id="btn-send-email" class="btn-solid btn-full" type="button">
-          Email today's list, score &amp; backup to me
+        <button id="btn-sync-now" class="btn-solid btn-full" type="button">Sync Now</button>
+        <button id="btn-open-cloud-settings" class="btn-outline btn-full hidden" type="button">
+          Connect Supabase Cloud Sync
         </button>
-        <button id="btn-copy-backup" class="btn-outline btn-full" type="button">
-          Copy list + backup to clipboard
-        </button>
-        <div class="modal-split">
-          <button id="btn-export-json" class="btn-outline" type="button">Download .json</button>
-          <label class="btn-outline file-label">
-            Restore .json
+        <button id="btn-switch-email" class="btn-outline btn-full" type="button">Sign Out / Switch Email</button>
+
+        <div class="utility-links">
+          <button id="btn-export-json" class="text-action" type="button">Export .json</button>
+          <label class="text-action">
+            Import .json
             <input id="import-file" type="file" accept="application/json,.json" hidden />
           </label>
         </div>
-        <button id="btn-switch-email" class="text-action center-action" type="button">Switch email address</button>
       </div>
 
       <p id="modal-feedback" class="modal-feedback"></p>
@@ -354,6 +399,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase-config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,10 +1,16 @@
 # day2
 
-A **black & white** day-to-day list Progressive Web App (PWA) with email profile setup, one-tap email backups, daily routines, and offline support.
+A **black & white** day-to-day list Progressive Web App (PWA) with **automatic Supabase email cloud sync**, persistent score tracking, daily repeating tasks, and Android (Vivo) install support.
 
-## Features
+## Enable Automatic Email Cloud Sync (Supabase — Free)
 
-- **Email Profile First**: Set up your email on first launch so your lists and backups are tied to your email profile (and switchable anytime).
-- **Save to Email**: Open your mail app pre-filled with today's list & full JSON backup, copy to clipboard, or download/restore `.json` backups.
-- **Black & White Editorial UI**: High-contrast monochrome light and dark modes with a 7-day strip, focus goal, category tags, high-priority badges, daily repeating tasks, and daily notes.
-- **Install on Android (Vivo)**: Open https://1himanshu-jangid.github.io/day2/ in Chrome &rarr; **⋮** &rarr; **Add to Home screen / Install app**.
+1. Create a free project at https://supabase.com.
+2. Open **SQL Editor** in your Supabase dashboard and run [`supabase-schema.sql`](./supabase-schema.sql).
+3. In **Authentication → Providers → Email**, make sure **Email** is enabled (disable **Confirm email** if you want instant sign-up without clicking a verification link).
+4. Copy your **Project URL** and **Publishable (anon) key** from **Project Settings → API**, then either:
+   - Paste them into [`supabase-config.js`](./supabase-config.js) and push to GitHub so every device is pre-configured, **or**
+   - Enter them inside **Settings → Auto Cloud Sync (Supabase)** in the app.
+
+## Install on Android (Vivo)
+
+Open https://1himanshu-jangid.github.io/day2/ in **Chrome** → **⋮** → **Add to Home screen / Install app**.
