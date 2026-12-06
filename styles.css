@@ -797,7 +797,7 @@ body {
 }
 
 .task-item.done {
-  opacity: 0.56;
+  opacity: 0.7;
 }
 
 .check-btn {
@@ -851,7 +851,9 @@ body {
 }
 
 .task-item.done .task-text {
-  text-decoration: line-through;
+  text-decoration-line: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--ink);
   color: var(--text-muted);
 }
 
@@ -936,48 +938,11 @@ body {
   font-size: 0.85rem;
 }
 
-/* Notes Card */
-.notes-card {
-  margin-top: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 14px;
-}
-
-.notes-card:focus-within {
-  border-color: var(--ink);
-}
-
-.notes-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
 .mono-hint {
   font-family: var(--mono);
   font-size: 0.68rem;
   color: var(--text-soft);
   letter-spacing: 0.06em;
-}
-
-.notes-input {
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 0.9rem;
-  line-height: 1.55;
-  resize: vertical;
-  outline: none;
 }
 
 /* Modals */

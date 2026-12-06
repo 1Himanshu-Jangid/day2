@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "1.5.0";
+  const APP_VERSION = "1.6.0";
   const ACTIVE_EMAIL_KEY = "day2_active_email";
   const PROFILE_PREFIX = "day2_profile_";
   const LEGACY_KEYS = ["day2_v1", "daybook_v1"];
@@ -239,8 +239,6 @@
     btnClearDone: document.getElementById("btn-clear-done"),
     taskList: document.getElementById("task-list"),
     emptyState: document.getElementById("empty-state"),
-    notesInput: document.getElementById("notes-input"),
-    saveStatus: document.getElementById("save-status"),
     toast: document.getElementById("toast"),
     // Score modal
     scoreModal: document.getElementById("score-modal"),
@@ -406,7 +404,6 @@
     if (hasEmail) {
       el.headerEmailLabel.textContent = activeEmail;
       el.modalEmailTitle.textContent = activeEmail;
-      el.saveStatus.textContent = `Saved · ${activeEmail}`;
       render();
     } else {
       el.authEmailInput.value = "";
@@ -572,9 +569,6 @@
     const day = state.days[selectedDate];
     if (document.activeElement !== el.focusInput) {
       el.focusInput.value = day?.focus || "";
-    }
-    if (document.activeElement !== el.notesInput) {
-      el.notesInput.value = day?.notes || "";
     }
 
     const pastCount = countUnfinishedPast();
@@ -776,7 +770,6 @@
       ...(tasks.length
         ? tasks.map((t) => `${t.done ? "[x]" : "[ ]"} ${t.text}${t.high ? " [HIGH]" : ""}`)
         : ["(No tasks)"]),
-      day.notes ? `\nNotes:\n${day.notes}` : null,
       "\n--- Backup JSON ---\n" + JSON.stringify({ email: activeEmail, ...state }),
     ].filter((x) => x !== null);
     return lines.join("\n");
@@ -949,17 +942,6 @@
     ensureDay(selectedDate).focus = e.target.value;
     clearTimeout(focusSaveTimer);
     focusSaveTimer = setTimeout(saveState, 220);
-  });
-
-  let saveTimer = null;
-  el.notesInput.addEventListener("input", (e) => {
-    el.saveStatus.textContent = "Saving...";
-    ensureDay(selectedDate).notes = e.target.value;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveState();
-      el.saveStatus.textContent = `Saved · ${activeEmail}`;
-    }, 280);
   });
 
   el.btnCarryover.addEventListener("click", () => {
