@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="day2 — Black & white day-to-day list app with automatic email cloud sync and score tracking." />
+  <meta name="description" content="day2 — Simple black & white day-to-day list app." />
   <meta name="theme-color" content="#0a0a0a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="day2" />
-  <title>day2 — Daily List</title>
+  <title>day2</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -19,22 +19,20 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- First-Step Email Sign-In / Setup -->
+  <!-- First-Step Email Sign-In -->
   <section id="auth-screen" class="auth-screen hidden" aria-label="Account setup">
     <div class="auth-card">
       <div class="auth-brand">
         <div class="logo-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12" />
           </svg>
         </div>
         <span class="logo-word">day2</span>
       </div>
 
-      <h1 id="auth-title" class="auth-title">Save your list to your email.</h1>
-      <p id="auth-desc" class="auth-desc">
-        Sign in with your email so your tasks and score automatically sync across your devices.
-      </p>
+      <h1 id="auth-title" class="auth-title">Welcome to day2</h1>
+      <p id="auth-desc" class="auth-desc">Enter your email to keep your daily list and score.</p>
 
       <div id="auth-mode-tabs" class="segmented auth-tabs hidden" role="group" aria-label="Account mode">
         <button id="tab-signin" class="seg-btn active" type="button">Sign in</button>
@@ -42,24 +40,24 @@
       </div>
 
       <form id="auth-form" class="auth-form">
-        <label class="field-label" for="auth-email-input">Email address</label>
         <input
           id="auth-email-input"
           class="auth-input"
           type="email"
           placeholder="you@gmail.com"
           autocomplete="email"
+          aria-label="Email address"
           required
         />
 
         <div id="auth-password-wrap" class="auth-password-wrap hidden">
-          <label class="field-label" for="auth-password-input">Password</label>
           <input
             id="auth-password-input"
             class="auth-input"
             type="password"
-            placeholder="Minimum 6 characters"
+            placeholder="Password (6+ characters)"
             autocomplete="current-password"
+            aria-label="Password"
             minlength="6"
           />
         </div>
@@ -67,14 +65,7 @@
         <button id="auth-submit-btn" class="btn-solid btn-full" type="submit">Continue &rarr;</button>
       </form>
 
-      <div class="auth-footer">
-        <button id="btn-auth-cloud-setup" class="text-action" type="button">Connect Supabase cloud sync</button>
-        <label class="text-action">
-          Restore .json
-          <input id="auth-import-file" type="file" accept="application/json,.json" hidden />
-        </label>
-        <p id="auth-feedback" class="auth-feedback"></p>
-      </div>
+      <p id="auth-feedback" class="auth-feedback"></p>
     </div>
   </section>
 
@@ -84,30 +75,25 @@
     <header class="topbar">
       <div class="brand">
         <div class="logo-mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12" />
           </svg>
         </div>
-        <div>
-          <span class="logo-word">day2</span>
-          <span class="logo-sub">Daily planner</span>
-        </div>
+        <span class="logo-word">day2</span>
       </div>
 
       <div class="topbar-actions">
-        <button id="btn-score" class="score-pill" type="button" title="View your to-do score &amp; stats">
+        <button id="btn-score" class="score-pill" type="button" title="Your score">
           <span class="score-kicker">SCORE</span>
           <span id="header-score-val">0</span>
         </button>
 
-        <button id="btn-email-menu" class="email-pill" type="button" title="Account &amp; auto-sync status">
+        <button id="btn-email-menu" class="email-pill" type="button" title="Account &amp; sync">
           <span id="sync-dot" class="sync-dot" aria-hidden="true"></span>
           <span id="header-email-label">Account</span>
         </button>
 
-        <button id="btn-install" class="btn-outline btn-sm hidden" type="button" title="Install on phone">Install</button>
-
-        <button id="btn-settings" class="icon-btn settings-btn" type="button" aria-label="Settings" title="Settings &amp; Cloud Sync">
+        <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings &amp; Update">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -117,110 +103,70 @@
       </div>
     </header>
 
-    <!-- Day Header & Week Strip -->
+    <!-- Simple Day Switcher -->
     <section class="day-card" aria-label="Selected day">
-      <div class="day-top">
-        <div>
-          <div class="day-badges">
-            <span id="day-relative" class="mono-badge">TODAY</span>
-            <button id="btn-today" class="btn-link hidden" type="button">Jump to today</button>
-          </div>
-          <h1 id="day-title" class="day-title">Fri, Dec 4</h1>
-        </div>
+      <div class="day-nav">
+        <button id="btn-prev-day" class="icon-btn" type="button" aria-label="Previous day">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+        </button>
 
-        <div class="day-nav-controls">
-          <button id="btn-prev-day" class="icon-btn" type="button" aria-label="Previous day">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
-          </button>
-          <input id="date-picker" class="date-picker" type="date" aria-label="Choose date" />
-          <button id="btn-next-day" class="icon-btn" type="button" aria-label="Next day">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
-          </button>
-        </div>
+        <button id="btn-day-title" class="day-center" type="button" title="Tap to return to Today">
+          <h1 id="day-heading">Today</h1>
+          <span id="day-title" class="day-sub">Mon, Dec 7</span>
+        </button>
+
+        <button id="btn-next-day" class="icon-btn" type="button" aria-label="Next day">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+        </button>
       </div>
 
-      <!-- 7-Day Strip -->
-      <div id="week-strip" class="week-strip" role="tablist" aria-label="Week days"></div>
-
-      <!-- Progress Bar & Day Score -->
-      <div class="progress-row">
+      <div id="progress-row" class="progress-row hidden">
         <div class="progress-track">
           <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
         </div>
-        <span id="progress-label" class="progress-label">0 / 0 · 0%</span>
+        <span id="progress-label" class="progress-label">0 / 0</span>
       </div>
-    </section>
-
-    <!-- Top Focus -->
-    <section class="focus-card" aria-label="Top focus">
-      <span class="focus-kicker">FOCUS</span>
-      <input
-        id="focus-input"
-        class="focus-input"
-        type="text"
-        placeholder="One main thing to finish today..."
-        maxlength="120"
-        aria-label="Top focus for the day"
-      />
     </section>
 
     <!-- Carryover Banner -->
     <div id="carryover-banner" class="carryover-banner hidden">
-      <span id="carryover-text">Unfinished tasks from earlier days.</span>
+      <span id="carryover-text">Unfinished from earlier</span>
       <div class="carryover-actions">
         <button id="btn-carryover" class="btn-solid btn-sm" type="button">Move to today</button>
         <button id="btn-dismiss-carryover" class="icon-btn btn-sm" type="button" aria-label="Dismiss">✕</button>
       </div>
     </div>
 
-    <!-- Add Task Panel -->
+    <!-- Simple One-Line Add Box -->
     <form id="add-form" class="add-panel">
-      <div class="add-row">
-        <input
-          id="task-input"
-          type="text"
-          placeholder="Add a task..."
-          autocomplete="off"
-          enterkeyhint="done"
-          maxlength="200"
-          required
-        />
-        <button class="btn-solid" type="submit">+ Add</button>
-      </div>
-
-      <div class="add-chips">
-        <div class="chip-group" role="group" aria-label="Category tag">
-          <button type="button" class="chip active" data-tag="Personal">Personal</button>
-          <button type="button" class="chip" data-tag="Work">Work</button>
-          <button type="button" class="chip" data-tag="Health">Health</button>
-          <button type="button" class="chip" data-tag="Errands">Errands</button>
-        </div>
-
-        <div class="chip-group">
-          <button id="btn-high-priority" type="button" class="chip" aria-pressed="false" title="Mark high priority">! High</button>
-          <button id="btn-repeat-daily" type="button" class="chip" aria-pressed="false" title="Repeat every day">↻ Daily</button>
-        </div>
-      </div>
+      <input
+        id="task-input"
+        type="text"
+        placeholder="Add a task..."
+        autocomplete="off"
+        enterkeyhint="done"
+        maxlength="200"
+        required
+      />
+      <button id="btn-repeat-daily" class="repeat-btn" type="button" aria-pressed="false" title="Repeat every day">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="17 1 21 5 17 9" />
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+          <polyline points="7 23 3 19 7 15" />
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+        </svg>
+      </button>
+      <button class="add-btn" type="submit" aria-label="Add task">+</button>
     </form>
 
-    <!-- Filter & Search -->
+    <!-- Simple Filter Tabs -->
     <div class="toolbar">
       <div class="segmented" role="group" aria-label="Filter tasks">
         <button class="seg-btn active" data-filter="all" type="button">All</button>
-        <button class="seg-btn" data-filter="active" type="button">Open</button>
+        <button class="seg-btn" data-filter="active" type="button">To Do</button>
         <button class="seg-btn" data-filter="done" type="button">Done</button>
       </div>
-
-      <div class="toolbar-right">
-        <div class="search-wrap">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input id="search-input" type="search" placeholder="Filter..." aria-label="Search tasks" />
-        </div>
-        <button id="btn-clear-done" class="btn-outline btn-sm hidden" type="button">Clear done</button>
-      </div>
+      <button id="btn-clear-done" class="btn-link hidden" type="button">Clear done</button>
     </div>
 
     <!-- Task List -->
@@ -228,18 +174,17 @@
       <ul id="task-list" class="task-list" aria-label="Task list"></ul>
 
       <div id="empty-state" class="empty-state hidden">
-        <strong>Clear slate</strong>
-        <p>Add a task above to plan this day.</p>
+        <p>Nothing here yet.</p>
       </div>
     </main>
   </div>
 
-  <!-- Score & History Modal -->
+  <!-- Scoreboard Modal -->
   <dialog id="score-modal" class="modal">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <span class="mono-hint">TO-DO SCOREBOARD</span>
+          <span class="mono-hint">YOUR SCORE</span>
           <h2 id="score-rank-title">Starter</h2>
         </div>
         <button id="btn-close-score-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
@@ -247,11 +192,11 @@
 
       <div class="stats-grid">
         <div class="stat-box">
-          <span class="stat-label">TOTAL SCORE</span>
+          <span class="stat-label">POINTS</span>
           <strong id="stat-total-points" class="stat-value">0</strong>
         </div>
         <div class="stat-box">
-          <span class="stat-label">COMPLETED</span>
+          <span class="stat-label">DONE</span>
           <strong id="stat-total-done" class="stat-value">0</strong>
         </div>
         <div class="stat-box">
@@ -267,38 +212,61 @@
       <div class="chart-card">
         <div class="chart-head">
           <span>LAST 7 DAYS</span>
-          <span class="mono-hint">+10 normal · +20 high</span>
+          <span class="mono-hint">+10 pts / task</span>
         </div>
         <div id="score-chart" class="score-chart" aria-label="7 day score chart"></div>
       </div>
-
-      <p class="modal-note">
-        Your score and completed count stay saved under your email account even if you clear completed tasks.
-      </p>
     </div>
   </dialog>
 
-  <!-- Settings Modal (App Update, Supabase Cloud Sync, Theme) -->
+  <!-- Settings Modal -->
   <dialog id="settings-modal" class="modal">
     <div class="modal-card">
       <div class="modal-head">
         <div>
           <span class="mono-hint">SETTINGS</span>
-          <h2>day2 App</h2>
+          <h2>day2</h2>
         </div>
         <button id="btn-close-settings-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
 
       <div class="settings-list">
-        <!-- Cloud Sync Config -->
+        <!-- Update App -->
         <div class="setting-block">
           <div class="setting-row-info">
-            <strong>Auto Cloud Sync (Supabase)</strong>
-            <span id="cloud-config-badge" class="mono-hint">Not connected</span>
+            <strong>App Updates</strong>
+            <span id="app-version-label" class="mono-hint">Version 1.8.0</span>
           </div>
-          <p class="setting-desc">
-            Connect your Supabase project so all tasks and scores automatically save and sync across your email account on every device.
-          </p>
+          <button id="btn-update-app" class="btn-solid btn-full" type="button">
+            Check &amp; Update App
+          </button>
+          <p id="update-status-msg" class="update-status-msg"></p>
+        </div>
+
+        <!-- Theme -->
+        <div class="setting-row">
+          <div>
+            <strong>Appearance</strong>
+            <span id="theme-mode-label" class="setting-sub">Light</span>
+          </div>
+          <button id="btn-theme" class="btn-outline btn-sm" type="button">Switch B&amp;W</button>
+        </div>
+
+        <!-- Install if available -->
+        <div id="settings-install-row" class="setting-row hidden">
+          <div>
+            <strong>Install App</strong>
+            <span class="setting-sub">Add to home screen</span>
+          </div>
+          <button id="btn-settings-install" class="btn-outline btn-sm" type="button">Install</button>
+        </div>
+
+        <!-- Collapsible Supabase Setup -->
+        <details id="cloud-details" class="setting-block">
+          <summary class="cloud-summary">
+            <span>Auto Cloud Sync (Supabase)</span>
+            <span id="cloud-config-badge" class="mono-hint">Not set</span>
+          </summary>
           <form id="supabase-config-form" class="cloud-form">
             <input
               id="sb-url-input"
@@ -311,83 +279,42 @@
               id="sb-key-input"
               class="cloud-input"
               type="text"
-              placeholder="Supabase anon / publishable key"
+              placeholder="Supabase anon key"
               autocomplete="off"
             />
-            <button class="btn-solid btn-full btn-sm" type="submit">Save &amp; Connect Cloud Sync</button>
+            <button class="btn-outline btn-full btn-sm" type="submit">Save Cloud Sync</button>
           </form>
           <p id="cloud-config-msg" class="update-status-msg"></p>
-        </div>
-
-        <!-- Update App Section -->
-        <div class="setting-block">
-          <div class="setting-row-info">
-            <strong>App Updates</strong>
-            <span id="app-version-label" class="mono-hint">Version 1.7.0</span>
-          </div>
-          <p class="setting-desc">
-            If you installed day2 on your phone or desktop, tap below to fetch the latest version without losing your saved tasks or score.
-          </p>
-          <button id="btn-update-app" class="btn-outline btn-full" type="button">
-            Check &amp; Update App
-          </button>
-          <p id="update-status-msg" class="update-status-msg"></p>
-        </div>
-
-        <!-- Theme Switch -->
-        <div class="setting-row">
-          <div>
-            <strong>Appearance</strong>
-            <span id="theme-mode-label" class="setting-sub">Light monochrome</span>
-          </div>
-          <button id="btn-theme" class="btn-outline btn-sm" type="button">Invert B&amp;W</button>
-        </div>
-
-        <!-- Install if available -->
-        <div id="settings-install-row" class="setting-row hidden">
-          <div>
-            <strong>Install on Phone</strong>
-            <span class="setting-sub">Add standalone app icon</span>
-          </div>
-          <button id="btn-settings-install" class="btn-outline btn-sm" type="button">Install</button>
-        </div>
-
-        <!-- Quick Links -->
-        <div class="modal-split">
-          <button id="btn-open-score-from-settings" class="btn-outline" type="button">View Score</button>
-          <button id="btn-open-email-from-settings" class="btn-outline" type="button">Account &amp; Sync</button>
-        </div>
+        </details>
       </div>
     </div>
   </dialog>
 
-  <!-- Account & Cloud Sync Modal -->
+  <!-- Account Modal -->
   <dialog id="email-modal" class="modal">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <span class="mono-hint">ACCOUNT &amp; AUTO-SYNC</span>
+          <span class="mono-hint">ACCOUNT</span>
           <h2 id="modal-email-title">you@gmail.com</h2>
         </div>
         <button id="btn-close-email-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
 
       <div class="sync-status-box">
-        <strong id="sync-status-heading">Checking sync...</strong>
+        <strong id="sync-status-heading">Saved locally</strong>
         <p id="sync-status-detail" class="modal-desc"></p>
       </div>
 
       <div class="modal-actions">
-        <button id="btn-sync-now" class="btn-solid btn-full" type="button">Sync Now</button>
-        <button id="btn-open-cloud-settings" class="btn-outline btn-full hidden" type="button">
-          Connect Supabase Cloud Sync
-        </button>
-        <button id="btn-switch-email" class="btn-outline btn-full" type="button">Sign Out / Switch Email</button>
+        <button id="btn-sync-now" class="btn-solid btn-full hidden" type="button">Sync Now</button>
+        <button id="btn-open-cloud-settings" class="btn-solid btn-full hidden" type="button">Connect Cloud Sync</button>
+        <button id="btn-switch-email" class="btn-outline btn-full" type="button">Switch Email</button>
 
         <div class="utility-links">
-          <button id="btn-export-json" class="text-action" type="button">Export .json</button>
+          <button id="btn-export-json" class="text-action" type="button">Export</button>
           <label class="text-action">
-            Import .json
+            Import
             <input id="import-file" type="file" accept="application/json,.json" hidden />
           </label>
         </div>

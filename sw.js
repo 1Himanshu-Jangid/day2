@@ -1,4 +1,4 @@
-const CACHE_NAME = "day2-app-v7";
+const CACHE_NAME = "day2-app-v8";
 const ASSETS = [
   "./",
   "./index.html",

@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "1.7.0";
+  const APP_VERSION = "1.8.0";
   const ACTIVE_EMAIL_KEY = "day2_active_email";
   const PROFILE_PREFIX = "day2_profile_";
   const SUPABASE_CFG_KEY = "day2_supabase_cfg";
@@ -28,23 +28,14 @@
     return toDateKey(dt);
   }
 
-  function startOfWeek(key) {
-    const dt = parseDateKey(key);
-    const day = dt.getDay();
-    const diff = day === 0 ? -6 : 1 - day;
-    dt.setDate(dt.getDate() + diff);
-    return toDateKey(dt);
+  function relativeHeading(key, todayKey) {
+    if (key === todayKey) return "Today";
+    if (key === addDays(todayKey, -1)) return "Yesterday";
+    if (key === addDays(todayKey, 1)) return "Tomorrow";
+    return parseDateKey(key).toLocaleDateString(undefined, { weekday: "long" });
   }
 
-  function relativeBadge(key, todayKey) {
-    if (key === todayKey) return "TODAY";
-    if (key === addDays(todayKey, -1)) return "YESTERDAY";
-    if (key === addDays(todayKey, 1)) return "TOMORROW";
-    const diff = Math.round((parseDateKey(key) - parseDateKey(todayKey)) / 86400000);
-    return diff > 0 ? `+${diff}D` : `${diff}D`;
-  }
-
-  function formatDayTitle(key) {
+  function formatDaySub(key) {
     return parseDateKey(key).toLocaleDateString(undefined, {
       weekday: "short",
       month: "short",
@@ -121,10 +112,8 @@
     return normalizeState({
       days: {
         [today]: {
-          focus: "Keep today sharp and focused",
           tasks: [
-            { id: uid(), text: "Review today's top tasks", tag: "Work", high: true, done: false },
-            { id: uid(), text: "Step away for a short walk", tag: "Health", high: false, done: false },
+            { id: uid(), text: "Add your first task above", done: false },
           ],
         },
       },
@@ -150,7 +139,7 @@
         }
       }
     } catch {
-      // Fallback to fresh seed
+      // Fallback
     }
     const fresh = seedState();
     localStorage.setItem(key, JSON.stringify(fresh));
@@ -159,7 +148,7 @@
 
   function ensureDay(key) {
     if (!state.days[key]) {
-      state.days[key] = { focus: "", tasks: [], routineDone: {} };
+      state.days[key] = { tasks: [], routineDone: {} };
     }
     if (!Array.isArray(state.days[key].tasks)) state.days[key].tasks = [];
     if (!state.days[key].routineDone) state.days[key].routineDone = {};
@@ -183,7 +172,6 @@
     );
   }
 
-  // --- Supabase Configuration & State ---
   function getSupabaseConfig() {
     const globalCfg = window.DAY2_SUPABASE || {};
     if (globalCfg.url && globalCfg.anonKey) {
@@ -195,7 +183,7 @@
         return { url: saved.url.trim(), anonKey: saved.anonKey.trim() };
       }
     } catch {
-      // Ignore malformed stored config
+      // Ignore
     }
     return { url: "", anonKey: "" };
   }
@@ -204,20 +192,16 @@
   let activeEmail = localStorage.getItem(ACTIVE_EMAIL_KEY) || "";
   let state = activeEmail ? loadProfile(activeEmail) : seedState();
   let selectedDate = todayKey;
-  let weekAnchor = startOfWeek(todayKey);
-  let selectedTag = "Personal";
-  let isHighPriority = false;
   let isRepeatDaily = false;
   let activeFilter = "all";
-  let searchQuery = "";
   let deferredInstallPrompt = null;
   let swRegistration = null;
   let newlyAddedId = null;
 
-  let authMode = "signin"; // "signin" | "signup"
+  let authMode = "signin";
   let sbClient = null;
   let sbUser = null;
-  let syncState = "local"; // "local" | "syncing" | "synced" | "offline" | "error"
+  let syncState = "local";
   let cloudSyncTimer = null;
 
   const el = {
@@ -232,8 +216,6 @@
     authPasswordWrap: document.getElementById("auth-password-wrap"),
     authPasswordInput: document.getElementById("auth-password-input"),
     authSubmitBtn: document.getElementById("auth-submit-btn"),
-    btnAuthCloudSetup: document.getElementById("btn-auth-cloud-setup"),
-    authImportFile: document.getElementById("auth-import-file"),
     authFeedback: document.getElementById("auth-feedback"),
     appScreen: document.getElementById("app-screen"),
     btnScore: document.getElementById("btn-score"),
@@ -241,31 +223,25 @@
     btnEmailMenu: document.getElementById("btn-email-menu"),
     syncDot: document.getElementById("sync-dot"),
     headerEmailLabel: document.getElementById("header-email-label"),
-    btnInstall: document.getElementById("btn-install"),
     btnSettings: document.getElementById("btn-settings"),
     updateDot: document.getElementById("update-dot"),
     dayCard: document.querySelector(".day-card"),
-    dayRelative: document.getElementById("day-relative"),
-    btnToday: document.getElementById("btn-today"),
+    btnDayTitle: document.getElementById("btn-day-title"),
+    dayHeading: document.getElementById("day-heading"),
     dayTitle: document.getElementById("day-title"),
     btnPrevDay: document.getElementById("btn-prev-day"),
     btnNextDay: document.getElementById("btn-next-day"),
-    datePicker: document.getElementById("date-picker"),
-    weekStrip: document.getElementById("week-strip"),
+    progressRow: document.getElementById("progress-row"),
     progressFill: document.getElementById("progress-fill"),
     progressLabel: document.getElementById("progress-label"),
-    focusInput: document.getElementById("focus-input"),
     carryoverBanner: document.getElementById("carryover-banner"),
     carryoverText: document.getElementById("carryover-text"),
     btnCarryover: document.getElementById("btn-carryover"),
     btnDismissCarryover: document.getElementById("btn-dismiss-carryover"),
     addForm: document.getElementById("add-form"),
     taskInput: document.getElementById("task-input"),
-    tagChips: document.querySelectorAll(".chip[data-tag]"),
-    btnHighPriority: document.getElementById("btn-high-priority"),
     btnRepeatDaily: document.getElementById("btn-repeat-daily"),
     filterBtns: document.querySelectorAll(".seg-btn"),
-    searchInput: document.getElementById("search-input"),
     btnClearDone: document.getElementById("btn-clear-done"),
     taskList: document.getElementById("task-list"),
     emptyState: document.getElementById("empty-state"),
@@ -282,6 +258,7 @@
     // Settings modal
     settingsModal: document.getElementById("settings-modal"),
     btnCloseSettingsModal: document.getElementById("btn-close-settings-modal"),
+    cloudDetails: document.getElementById("cloud-details"),
     cloudConfigBadge: document.getElementById("cloud-config-badge"),
     supabaseConfigForm: document.getElementById("supabase-config-form"),
     sbUrlInput: document.getElementById("sb-url-input"),
@@ -294,9 +271,7 @@
     btnTheme: document.getElementById("btn-theme"),
     settingsInstallRow: document.getElementById("settings-install-row"),
     btnSettingsInstall: document.getElementById("btn-settings-install"),
-    btnOpenScoreFromSettings: document.getElementById("btn-open-score-from-settings"),
-    btnOpenEmailFromSettings: document.getElementById("btn-open-email-from-settings"),
-    // Account & Sync modal
+    // Account modal
     emailModal: document.getElementById("email-modal"),
     modalEmailTitle: document.getElementById("modal-email-title"),
     btnCloseEmailModal: document.getElementById("btn-close-email-modal"),
@@ -314,17 +289,13 @@
 
   let toastTimer = null;
   function showToast(msg) {
-    if (!el.toast) return;
     el.toast.textContent = msg;
     el.toast.classList.add("visible");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      el.toast.classList.remove("visible");
-    }, 1800);
+    toastTimer = setTimeout(() => el.toast.classList.remove("visible"), 1600);
   }
 
   function animateDaySwitch() {
-    if (!el.dayCard) return;
     el.dayCard.classList.remove("switching");
     void el.dayCard.offsetWidth;
     el.dayCard.classList.add("switching");
@@ -350,47 +321,43 @@
     el.btnOpenCloudSettings.classList.toggle("hidden", connected);
 
     if (!sbClient) {
-      el.syncStatusHeading.textContent = "Local only (Cloud Sync not connected)";
+      el.syncStatusHeading.textContent = "Saved on this device";
       el.syncStatusDetail.textContent =
-        "Connect your free Supabase project in Settings to automatically save and sync your list across your phone and PC.";
+        "Connect Supabase in Settings if you want automatic sync across your phone and PC.";
       return;
     }
     if (!sbUser) {
       el.syncStatusHeading.textContent = "Signed out of cloud sync";
-      el.syncStatusDetail.textContent =
-        "Sign in with your email and password to automatically save tasks to your cloud account.";
+      el.syncStatusDetail.textContent = "Sign in to sync your tasks across devices.";
       return;
     }
     if (syncState === "syncing") {
-      el.syncStatusHeading.textContent = "Syncing to your email account...";
-      el.syncStatusDetail.textContent = "Saving latest tasks and score to Supabase.";
+      el.syncStatusHeading.textContent = "Syncing...";
+      el.syncStatusDetail.textContent = "Saving to your email account.";
     } else if (syncState === "offline") {
-      el.syncStatusHeading.textContent = "Offline — saved locally";
-      el.syncStatusDetail.textContent = "Changes will automatically sync when your phone is back online.";
+      el.syncStatusHeading.textContent = "Offline";
+      el.syncStatusDetail.textContent = "Will auto-sync when back online.";
     } else if (syncState === "error") {
-      el.syncStatusHeading.textContent = "Sync paused — saved locally";
-      el.syncStatusDetail.textContent = "Tap Sync Now to retry saving to Supabase.";
+      el.syncStatusHeading.textContent = "Sync paused";
+      el.syncStatusDetail.textContent = "Tap Sync Now to retry.";
     } else {
-      el.syncStatusHeading.textContent = "Auto-saved to your email account";
-      el.syncStatusDetail.textContent =
-        "Every task and score update is automatically saved to Supabase under this email.";
+      el.syncStatusHeading.textContent = "Auto-saved to your email";
+      el.syncStatusDetail.textContent = "Tasks and score sync automatically.";
     }
   }
 
-  // --- Supabase Sync Engine ---
+  // --- Supabase Sync ---
   function initSupabaseClient() {
     const cfg = getSupabaseConfig();
     el.sbUrlInput.value = cfg.url;
     el.sbKeyInput.value = cfg.anonKey;
-    el.cloudConfigBadge.textContent = cfg.url && cfg.anonKey ? "Configured" : "Not connected";
+    el.cloudConfigBadge.textContent = cfg.url && cfg.anonKey ? "Ready" : "Not set";
 
     if (cfg.url && cfg.anonKey && window.supabase?.createClient) {
       sbClient = window.supabase.createClient(cfg.url, cfg.anonKey);
-      el.btnAuthCloudSetup.classList.add("hidden");
     } else {
       sbClient = null;
       sbUser = null;
-      el.btnAuthCloudSetup.classList.remove("hidden");
     }
     updateAuthUiMode();
   }
@@ -453,9 +420,7 @@
   function scheduleCloudSync() {
     if (!sbClient || !sbUser) return;
     clearTimeout(cloudSyncTimer);
-    cloudSyncTimer = setTimeout(() => {
-      pushStateToCloud();
-    }, 450);
+    cloudSyncTimer = setTimeout(() => pushStateToCloud(), 450);
   }
 
   function saveState() {
@@ -470,7 +435,7 @@
     document.documentElement.setAttribute("data-theme", theme);
     const isDark = theme === "dark";
     localStorage.setItem(THEME_KEY, theme);
-    el.themeModeLabel.textContent = isDark ? "Dark monochrome" : "Light monochrome";
+    el.themeModeLabel.textContent = isDark ? "Dark" : "Light";
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute("content", isDark ? "#080808" : "#0a0a0a");
@@ -479,7 +444,7 @@
 
   applyTheme(localStorage.getItem(THEME_KEY) || "light");
 
-  // --- PWA Install & Update Service Worker ---
+  // --- PWA Install & Update ---
   const isStandalone =
     window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true;
@@ -487,31 +452,23 @@
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    if (!isStandalone) {
-      el.btnInstall.classList.remove("hidden");
-      el.settingsInstallRow.classList.remove("hidden");
-    }
+    if (!isStandalone) el.settingsInstallRow.classList.remove("hidden");
   });
 
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
-    el.btnInstall.classList.add("hidden");
     el.settingsInstallRow.classList.add("hidden");
   });
 
-  async function triggerInstall() {
+  el.btnSettingsInstall.addEventListener("click", async () => {
     if (!deferredInstallPrompt) return;
     deferredInstallPrompt.prompt();
     const { outcome } = await deferredInstallPrompt.userChoice;
     if (outcome === "accepted") {
       deferredInstallPrompt = null;
-      el.btnInstall.classList.add("hidden");
       el.settingsInstallRow.classList.add("hidden");
     }
-  }
-
-  el.btnInstall.addEventListener("click", triggerInstall);
-  el.btnSettingsInstall.addEventListener("click", triggerInstall);
+  });
 
   if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
     navigator.serviceWorker
@@ -533,7 +490,7 @@
   }
 
   async function checkAndUpdateApp() {
-    el.updateStatusMsg.textContent = "Checking for updates...";
+    el.updateStatusMsg.textContent = "Updating...";
     try {
       if (swRegistration) {
         await swRegistration.update();
@@ -548,14 +505,14 @@
         );
       }
       el.updateDot.classList.add("hidden");
-      el.updateStatusMsg.textContent = "App updated. Reloading...";
-      setTimeout(() => window.location.reload(), 400);
+      el.updateStatusMsg.textContent = "Reloading...";
+      setTimeout(() => window.location.reload(), 350);
     } catch {
-      el.updateStatusMsg.textContent = "Could not check right now. Try when online.";
+      el.updateStatusMsg.textContent = "Offline. Try when connected.";
     }
   }
 
-  // --- Email / Auth UI ---
+  // --- Auth UI ---
   function updateAuthUiMode() {
     const cloudEnabled = Boolean(sbClient);
     el.authModeTabs.classList.toggle("hidden", !cloudEnabled);
@@ -563,9 +520,8 @@
     el.authPasswordInput.required = cloudEnabled;
 
     if (!cloudEnabled) {
-      el.authTitle.textContent = "Save your list to your email.";
-      el.authDesc.textContent =
-        "Enter your email to start, or connect Supabase Cloud Sync below to save automatically across devices.";
+      el.authTitle.textContent = "Welcome to day2";
+      el.authDesc.textContent = "Enter your email to keep your daily list and score.";
       el.authSubmitBtn.textContent = "Continue →";
       return;
     }
@@ -574,9 +530,8 @@
     el.tabSignin.classList.toggle("active", !isSignup);
     el.tabSignup.classList.toggle("active", isSignup);
     el.authPasswordInput.autocomplete = isSignup ? "new-password" : "current-password";
-    el.authTitle.textContent = isSignup ? "Create your day2 account." : "Sign in with your email.";
-    el.authDesc.textContent =
-      "Your tasks and score automatically save and sync to your email account across your devices.";
+    el.authTitle.textContent = isSignup ? "Create account" : "Sign in";
+    el.authDesc.textContent = "Your list and score sync automatically with your email.";
     el.authSubmitBtn.textContent = isSignup ? "Create account →" : "Sign in →";
   }
 
@@ -592,7 +547,7 @@
     el.authScreen.classList.toggle("hidden", hasAccess);
     el.appScreen.classList.toggle("hidden", !hasAccess);
     if (hasAccess) {
-      el.headerEmailLabel.textContent = activeEmail;
+      el.headerEmailLabel.textContent = activeEmail.split("@")[0];
       el.modalEmailTitle.textContent = activeEmail;
       setSyncState(sbClient && sbUser ? syncState : "local");
       render();
@@ -612,7 +567,6 @@
       .map((r) => ({
         id: r.id,
         text: r.text,
-        tag: r.tag || "Daily",
         high: Boolean(r.high),
         done: Boolean(routineDone[r.id]),
         isRoutine: true,
@@ -690,50 +644,26 @@
     }
   }
 
-  // --- Targeted Render Helpers ---
+  // --- Render ---
   function renderProgressAndHeaderStats(allTasks) {
     el.headerScoreVal.textContent = String(state.stats?.totalPoints || 0);
     const total = allTasks.length;
     const done = allTasks.filter((t) => t.done).length;
-    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-    el.progressFill.style.width = `${pct}%`;
-    el.progressLabel.textContent = `${done} / ${total} · ${pct}%`;
+    el.progressRow.classList.toggle("hidden", total === 0);
+    if (total > 0) {
+      const pct = Math.round((done / total) * 100);
+      el.progressFill.style.width = `${pct}%`;
+      el.progressLabel.textContent = `${done} / ${total}`;
+    }
 
     const hasRegularDone = (state.days[selectedDate]?.tasks || []).some((t) => t.done);
     el.btnClearDone.classList.toggle("hidden", !hasRegularDone);
   }
 
-  function renderWeekStrip() {
-    el.weekStrip.innerHTML = "";
-    for (let i = 0; i < 7; i++) {
-      const key = addDays(weekAnchor, i);
-      const dt = parseDateKey(key);
-      const dow = dt.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2);
-      const num = dt.getDate();
-      const hasOpen = getTasksForDay(key).some((t) => !t.done);
-
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "day-pill";
-      if (key === selectedDate) btn.classList.add("selected");
-      if (key === todayKey) btn.classList.add("is-today");
-      if (hasOpen) btn.classList.add("has-tasks");
-      btn.setAttribute("role", "tab");
-      btn.setAttribute("aria-selected", String(key === selectedDate));
-      btn.innerHTML = `<span class="pill-dow">${dow}</span><span class="pill-num">${num}</span><span class="pill-dot"></span>`;
-      btn.addEventListener("click", () => switchDay(key));
-      el.weekStrip.appendChild(btn);
-    }
-  }
-
   function renderTaskListOnly(allTasks = getTasksForDay(selectedDate)) {
-    const q = searchQuery.trim().toLowerCase();
     const filtered = allTasks.filter((t) => {
       if (activeFilter === "active" && t.done) return false;
       if (activeFilter === "done" && !t.done) return false;
-      if (q && !t.text.toLowerCase().includes(q) && !(t.tag || "").toLowerCase().includes(q)) {
-        return false;
-      }
       return true;
     });
 
@@ -749,18 +679,10 @@
     if (!activeEmail) return;
     const allTasks = getTasksForDay(selectedDate);
 
-    el.dayRelative.textContent = relativeBadge(selectedDate, todayKey);
-    el.btnToday.classList.toggle("hidden", selectedDate === todayKey);
-    el.dayTitle.textContent = formatDayTitle(selectedDate);
-    el.datePicker.value = selectedDate;
+    el.dayHeading.textContent = relativeHeading(selectedDate, todayKey);
+    el.dayTitle.textContent = formatDaySub(selectedDate);
 
-    renderWeekStrip();
     renderProgressAndHeaderStats(allTasks);
-
-    const day = state.days[selectedDate];
-    if (document.activeElement !== el.focusInput) {
-      el.focusInput.value = day?.focus || "";
-    }
 
     const pastCount = countUnfinishedPast();
     const showCarry =
@@ -778,7 +700,6 @@
   function switchDay(nextDate) {
     if (nextDate === selectedDate) return;
     selectedDate = nextDate;
-    weekAnchor = startOfWeek(nextDate);
     animateDaySwitch();
     render();
   }
@@ -806,27 +727,12 @@
     textEl.addEventListener("click", () => startEdit(main, textEl, task));
     main.appendChild(textEl);
 
-    const meta = document.createElement("div");
-    meta.className = "task-meta";
-    if (task.high) {
-      const p = document.createElement("span");
-      p.className = "meta-pill solid";
-      p.textContent = "HIGH";
-      meta.appendChild(p);
-    }
-    if (task.tag) {
-      const tg = document.createElement("span");
-      tg.className = "meta-pill";
-      tg.textContent = task.tag;
-      meta.appendChild(tg);
-    }
     if (task.isRoutine) {
-      const rt = document.createElement("span");
-      rt.className = "meta-pill";
-      rt.textContent = "↻ DAILY";
-      meta.appendChild(rt);
+      const badge = document.createElement("span");
+      badge.className = "daily-pill";
+      badge.textContent = "Daily";
+      main.appendChild(badge);
     }
-    if (meta.children.length > 0) main.appendChild(meta);
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
@@ -911,7 +817,6 @@
       const box = checkBtnEl.querySelector(".check-box");
       if (box) box.innerHTML = nowDone ? CHECK_SVG : "";
       renderProgressAndHeaderStats(getTasksForDay(selectedDate));
-      renderWeekStrip();
     } else if (liEl) {
       liEl.classList.add("exiting");
       setTimeout(() => render(), 170);
@@ -938,7 +843,6 @@
       liEl.classList.add("exiting");
       setTimeout(() => {
         renderProgressAndHeaderStats(getTasksForDay(selectedDate));
-        renderWeekStrip();
         renderTaskListOnly();
       }, 170);
     } else {
@@ -946,27 +850,19 @@
     }
   }
 
-  function importBackupFile(file, feedbackEl, fromAuth) {
+  function importBackupFile(file, feedbackEl) {
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
         if (!parsed || typeof parsed.days !== "object") throw new Error("Invalid");
-        if (fromAuth && parsed.email && isValidEmail(parsed.email)) {
-          activeEmail = parsed.email.trim().toLowerCase();
-          localStorage.setItem(ACTIVE_EMAIL_KEY, activeEmail);
-        }
-        if (!activeEmail) {
-          feedbackEl.textContent = "Enter your email first, then restore.";
-          return;
-        }
         state = normalizeState(parsed);
         saveState();
-        showScreen();
-        feedbackEl.textContent = "Backup restored.";
-        showToast("Backup restored");
+        render();
+        feedbackEl.textContent = "Imported.";
+        showToast("Imported");
       } catch {
-        feedbackEl.textContent = "Could not read that backup file.";
+        feedbackEl.textContent = "Invalid backup file.";
       }
     };
     reader.readAsText(file);
@@ -985,17 +881,11 @@
     updateAuthUiMode();
   });
 
-  el.btnAuthCloudSetup.addEventListener("click", () => {
-    el.cloudConfigMsg.textContent = "";
-    el.settingsModal.showModal();
-    el.sbUrlInput.focus();
-  });
-
   el.authForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = el.authEmailInput.value.trim().toLowerCase();
     if (!isValidEmail(email)) {
-      el.authFeedback.textContent = "Please enter a valid email address.";
+      el.authFeedback.textContent = "Enter a valid email address.";
       return;
     }
 
@@ -1018,8 +908,7 @@
         const { data, error } = await sbClient.auth.signUp({ email, password });
         if (error) throw error;
         if (!data.session) {
-          el.authFeedback.textContent =
-            "Check your email to confirm your account, then sign in.";
+          el.authFeedback.textContent = "Check your email to confirm, then sign in.";
           el.authSubmitBtn.disabled = false;
           return;
         }
@@ -1035,18 +924,12 @@
       state = loadProfile(activeEmail);
       showScreen();
       await pullAndMergeCloud();
-      showToast("Synced with email");
+      showToast("Synced");
     } catch (err) {
       el.authFeedback.textContent = err?.message || "Could not sign in.";
     } finally {
       el.authSubmitBtn.disabled = false;
     }
-  });
-
-  el.authImportFile.addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if (file) importBackupFile(file, el.authFeedback, true);
-    el.authImportFile.value = "";
   });
 
   // --- App Listeners ---
@@ -1059,49 +942,20 @@
     newlyAddedId = newId;
 
     if (isRepeatDaily) {
-      state.routines.push({
-        id: newId,
-        text,
-        tag: selectedTag,
-        high: isHighPriority,
-        createdDate: selectedDate,
-      });
+      state.routines.push({ id: newId, text, createdDate: selectedDate });
     } else {
-      ensureDay(selectedDate).tasks.push({
-        id: newId,
-        text,
-        tag: selectedTag,
-        high: isHighPriority,
-        done: false,
-      });
+      ensureDay(selectedDate).tasks.push({ id: newId, text, done: false });
     }
 
     el.taskInput.value = "";
-    isHighPriority = false;
     isRepeatDaily = false;
-    el.btnHighPriority.classList.remove("active");
-    el.btnHighPriority.setAttribute("aria-pressed", "false");
     el.btnRepeatDaily.classList.remove("active");
     el.btnRepeatDaily.setAttribute("aria-pressed", "false");
     saveState();
 
     const allTasks = getTasksForDay(selectedDate);
-    renderWeekStrip();
     renderProgressAndHeaderStats(allTasks);
     renderTaskListOnly(allTasks);
-  });
-
-  el.tagChips.forEach((chip) => {
-    chip.addEventListener("click", () => {
-      selectedTag = chip.dataset.tag;
-      el.tagChips.forEach((c) => c.classList.toggle("active", c === chip));
-    });
-  });
-
-  el.btnHighPriority.addEventListener("click", () => {
-    isHighPriority = !isHighPriority;
-    el.btnHighPriority.classList.toggle("active", isHighPriority);
-    el.btnHighPriority.setAttribute("aria-pressed", String(isHighPriority));
   });
 
   el.btnRepeatDaily.addEventListener("click", () => {
@@ -1118,30 +972,21 @@
     });
   });
 
-  el.searchInput.addEventListener("input", (e) => {
-    searchQuery = e.target.value;
-    renderTaskListOnly();
-  });
-
   el.btnClearDone.addEventListener("click", () => {
     const day = ensureDay(selectedDate);
     day.tasks = day.tasks.filter((t) => !t.done);
     saveState();
     render();
-    showToast("Cleared completed");
+    showToast("Cleared");
   });
 
   el.btnPrevDay.addEventListener("click", () => switchDay(addDays(selectedDate, -1)));
   el.btnNextDay.addEventListener("click", () => switchDay(addDays(selectedDate, 1)));
-  el.btnToday.addEventListener("click", () => switchDay(todayKey));
-
-  el.datePicker.addEventListener("change", (e) => {
-    if (e.target.value) switchDay(e.target.value);
-  });
+  el.btnDayTitle.addEventListener("click", () => switchDay(todayKey));
 
   let touchStartX = 0;
   let touchStartY = 0;
-  el.dayCard?.addEventListener(
+  el.dayCard.addEventListener(
     "touchstart",
     (e) => {
       if (e.touches.length !== 1) return;
@@ -1150,7 +995,7 @@
     },
     { passive: true }
   );
-  el.dayCard?.addEventListener(
+  el.dayCard.addEventListener(
     "touchend",
     (e) => {
       if (e.changedTouches.length !== 1) return;
@@ -1166,13 +1011,6 @@
   el.btnTheme.addEventListener("click", () => {
     const current = document.documentElement.getAttribute("data-theme");
     applyTheme(current === "dark" ? "light" : "dark");
-  });
-
-  let focusSaveTimer = null;
-  el.focusInput.addEventListener("input", (e) => {
-    ensureDay(selectedDate).focus = e.target.value;
-    clearTimeout(focusSaveTimer);
-    focusSaveTimer = setTimeout(saveState, 220);
   });
 
   el.btnCarryover.addEventListener("click", () => {
@@ -1225,7 +1063,7 @@
   });
   el.btnUpdateApp.addEventListener("click", checkAndUpdateApp);
 
-  el.supabaseConfigForm.addEventListener("submit", async (e) => {
+  el.supabaseConfigForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const url = el.sbUrlInput.value.trim().replace(/\/+$/, "");
     const anonKey = el.sbKeyInput.value.trim();
@@ -1233,36 +1071,24 @@
     if (!url || !anonKey) {
       localStorage.removeItem(SUPABASE_CFG_KEY);
       initSupabaseClient();
-      el.cloudConfigMsg.textContent = "Cleared local Supabase config.";
+      el.cloudConfigMsg.textContent = "Cleared.";
       showScreen();
       return;
     }
 
     if (!/^https:\/\/.+\.supabase\.co$/i.test(url)) {
-      el.cloudConfigMsg.textContent = "Enter a valid https://...supabase.co Project URL.";
+      el.cloudConfigMsg.textContent = "Enter a valid https://...supabase.co URL.";
       return;
     }
 
     localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify({ url, anonKey }));
     initSupabaseClient();
     el.settingsModal.close();
-    showToast("Supabase connected — sign in");
+    showToast("Cloud sync ready — sign in");
     showScreen();
   });
 
-  el.btnOpenScoreFromSettings.addEventListener("click", () => {
-    el.settingsModal.close();
-    renderScoreModal();
-    el.scoreModal.showModal();
-  });
-  el.btnOpenEmailFromSettings.addEventListener("click", () => {
-    el.settingsModal.close();
-    el.modalFeedback.textContent = "";
-    renderSyncStatusModal();
-    el.emailModal.showModal();
-  });
-
-  // Account & Sync Modal
+  // Account Modal
   el.btnEmailMenu.addEventListener("click", () => {
     el.modalFeedback.textContent = "";
     renderSyncStatusModal();
@@ -1276,12 +1102,12 @@
   el.btnSyncNow.addEventListener("click", async () => {
     el.modalFeedback.textContent = "Syncing...";
     await pullAndMergeCloud();
-    el.modalFeedback.textContent =
-      syncState === "synced" ? "Synced with your email account." : "Sync failed. Check connection.";
+    el.modalFeedback.textContent = syncState === "synced" ? "Synced." : "Sync failed.";
   });
 
   el.btnOpenCloudSettings.addEventListener("click", () => {
     el.emailModal.close();
+    el.cloudDetails.open = true;
     el.settingsModal.showModal();
     el.sbUrlInput.focus();
   });
@@ -1292,15 +1118,15 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `day2-${activeEmail.replace(/[^a-z0-9]/gi, "_")}-${todayKey}.json`;
+    a.download = `day2-${todayKey}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    el.modalFeedback.textContent = "Backup downloaded.";
+    el.modalFeedback.textContent = "Exported.";
   });
 
   el.importFile.addEventListener("change", (e) => {
     const file = e.target.files?.[0];
-    if (file) importBackupFile(file, el.modalFeedback, false);
+    if (file) importBackupFile(file, el.modalFeedback);
     el.importFile.value = "";
   });
 
@@ -1315,7 +1141,6 @@
     showScreen();
   });
 
-  // Auto-sync when back online or returning to app
   window.addEventListener("online", () => {
     if (sbClient && sbUser) pullAndMergeCloud();
   });
@@ -1325,7 +1150,6 @@
     }
   });
 
-  // Boot
   async function boot() {
     initSupabaseClient();
     if (sbClient) {
