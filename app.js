@@ -1,10 +1,11 @@
 (() => {
-  const APP_VERSION = "1.8.0";
+  const APP_VERSION = "1.9.0";
   const ACTIVE_EMAIL_KEY = "day2_active_email";
   const PROFILE_PREFIX = "day2_profile_";
   const SUPABASE_CFG_KEY = "day2_supabase_cfg";
   const LEGACY_KEYS = ["day2_v1", "daybook_v1"];
   const THEME_KEY = "day2_bw_theme";
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 20;
 
   function profileKey(email) {
     return `${PROFILE_PREFIX}${email.trim().toLowerCase()}`;
@@ -36,11 +37,13 @@
   }
 
   function formatDaySub(key) {
-    return parseDateKey(key).toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
+    return parseDateKey(key)
+      .toLocaleDateString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      })
+      .toUpperCase();
   }
 
   function uid() {
@@ -112,9 +115,7 @@
     return normalizeState({
       days: {
         [today]: {
-          tasks: [
-            { id: uid(), text: "Add your first task above", done: false },
-          ],
+          tasks: [{ id: uid(), text: "Add your first task above", done: false }],
         },
       },
       routines: [],
@@ -225,14 +226,14 @@
     headerEmailLabel: document.getElementById("header-email-label"),
     btnSettings: document.getElementById("btn-settings"),
     updateDot: document.getElementById("update-dot"),
-    dayCard: document.querySelector(".day-card"),
+    dayHero: document.querySelector(".day-hero"),
     btnDayTitle: document.getElementById("btn-day-title"),
     dayHeading: document.getElementById("day-heading"),
     dayTitle: document.getElementById("day-title"),
     btnPrevDay: document.getElementById("btn-prev-day"),
     btnNextDay: document.getElementById("btn-next-day"),
-    progressRow: document.getElementById("progress-row"),
-    progressFill: document.getElementById("progress-fill"),
+    ringWrap: document.getElementById("ring-wrap"),
+    ringFill: document.getElementById("ring-fill"),
     progressLabel: document.getElementById("progress-label"),
     carryoverBanner: document.getElementById("carryover-banner"),
     carryoverText: document.getElementById("carryover-text"),
@@ -241,8 +242,13 @@
     addForm: document.getElementById("add-form"),
     taskInput: document.getElementById("task-input"),
     btnRepeatDaily: document.getElementById("btn-repeat-daily"),
+    tabGlider: document.getElementById("tab-glider"),
     filterBtns: document.querySelectorAll(".seg-btn"),
+    countAll: document.getElementById("count-all"),
+    countActive: document.getElementById("count-active"),
+    countDone: document.getElementById("count-done"),
     btnClearDone: document.getElementById("btn-clear-done"),
+    taskSurface: document.getElementById("task-surface"),
     taskList: document.getElementById("task-list"),
     emptyState: document.getElementById("empty-state"),
     toast: document.getElementById("toast"),
@@ -296,15 +302,20 @@
   }
 
   function animateDaySwitch() {
-    el.dayCard.classList.remove("switching");
-    void el.dayCard.offsetWidth;
-    el.dayCard.classList.add("switching");
+    el.dayHero.classList.remove("switching");
+    void el.dayHero.offsetWidth;
+    el.dayHero.classList.add("switching");
   }
 
   function bumpScorePill() {
     el.btnScore.classList.remove("bump");
     void el.btnScore.offsetWidth;
     el.btnScore.classList.add("bump");
+  }
+
+  function positionTabGlider() {
+    const idx = activeFilter === "active" ? 1 : activeFilter === "done" ? 2 : 0;
+    el.tabGlider.style.transform = `translateX(${idx * 100}%)`;
   }
 
   function setSyncState(next) {
@@ -438,7 +449,7 @@
     el.themeModeLabel.textContent = isDark ? "Dark" : "Light";
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", isDark ? "#080808" : "#0a0a0a");
+      metaTheme.setAttribute("content", isDark ? "#070708" : "#09090b");
     }
   }
 
@@ -649,11 +660,17 @@
     el.headerScoreVal.textContent = String(state.stats?.totalPoints || 0);
     const total = allTasks.length;
     const done = allTasks.filter((t) => t.done).length;
-    el.progressRow.classList.toggle("hidden", total === 0);
+    const open = total - done;
+
+    el.countAll.textContent = String(total);
+    el.countActive.textContent = String(open);
+    el.countDone.textContent = String(done);
+
+    el.ringWrap.classList.toggle("hidden", total === 0);
     if (total > 0) {
-      const pct = Math.round((done / total) * 100);
-      el.progressFill.style.width = `${pct}%`;
-      el.progressLabel.textContent = `${done} / ${total}`;
+      const ratio = done / total;
+      el.ringFill.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+      el.progressLabel.textContent = `${done}/${total}`;
     }
 
     const hasRegularDone = (state.days[selectedDate]?.tasks || []).some((t) => t.done);
@@ -668,7 +685,9 @@
     });
 
     el.taskList.innerHTML = "";
-    el.emptyState.classList.toggle("hidden", filtered.length > 0);
+    const isEmpty = filtered.length === 0;
+    el.taskSurface.classList.toggle("is-empty", isEmpty);
+    el.emptyState.classList.toggle("hidden", !isEmpty);
     for (const task of filtered) {
       el.taskList.appendChild(createTaskRow(task));
     }
@@ -681,6 +700,7 @@
 
     el.dayHeading.textContent = relativeHeading(selectedDate, todayKey);
     el.dayTitle.textContent = formatDaySub(selectedDate);
+    positionTabGlider();
 
     renderProgressAndHeaderStats(allTasks);
 
@@ -704,18 +724,21 @@
     render();
   }
 
-  const CHECK_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+  const CHECK_SVG = `<svg class="check-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
   function createTaskRow(task) {
     const li = document.createElement("li");
     li.className = `task-item${task.done ? " done" : ""}${task.id === newlyAddedId ? " entering" : ""}`;
     li.dataset.taskId = task.id;
 
+    const inner = document.createElement("div");
+    inner.className = "task-item-inner";
+
     const checkBtn = document.createElement("button");
     checkBtn.type = "button";
     checkBtn.className = "check-btn";
     checkBtn.setAttribute("aria-label", task.done ? "Mark incomplete" : "Mark complete");
-    checkBtn.innerHTML = `<span class="check-box">${task.done ? CHECK_SVG : ""}</span>`;
+    checkBtn.innerHTML = `<span class="check-box">${CHECK_SVG}</span>`;
     checkBtn.addEventListener("click", () => toggleTask(task, li, checkBtn));
 
     const main = document.createElement("div");
@@ -741,9 +764,10 @@
     delBtn.textContent = "✕";
     delBtn.addEventListener("click", () => deleteTask(task, li));
 
-    li.appendChild(checkBtn);
-    li.appendChild(main);
-    li.appendChild(delBtn);
+    inner.appendChild(checkBtn);
+    inner.appendChild(main);
+    inner.appendChild(delBtn);
+    li.appendChild(inner);
     return li;
   }
 
@@ -814,12 +838,10 @@
     if (stillVisible && liEl) {
       liEl.classList.toggle("done", nowDone);
       checkBtnEl.setAttribute("aria-label", nowDone ? "Mark incomplete" : "Mark complete");
-      const box = checkBtnEl.querySelector(".check-box");
-      if (box) box.innerHTML = nowDone ? CHECK_SVG : "";
       renderProgressAndHeaderStats(getTasksForDay(selectedDate));
     } else if (liEl) {
       liEl.classList.add("exiting");
-      setTimeout(() => render(), 170);
+      setTimeout(() => render(), 210);
     } else {
       render();
     }
@@ -844,7 +866,7 @@
       setTimeout(() => {
         renderProgressAndHeaderStats(getTasksForDay(selectedDate));
         renderTaskListOnly();
-      }, 170);
+      }, 210);
     } else {
       render();
     }
@@ -968,6 +990,7 @@
     btn.addEventListener("click", () => {
       activeFilter = btn.dataset.filter;
       el.filterBtns.forEach((b) => b.classList.toggle("active", b === btn));
+      positionTabGlider();
       renderTaskListOnly();
     });
   });
@@ -986,7 +1009,7 @@
 
   let touchStartX = 0;
   let touchStartY = 0;
-  el.dayCard.addEventListener(
+  el.dayHero.addEventListener(
     "touchstart",
     (e) => {
       if (e.touches.length !== 1) return;
@@ -995,7 +1018,7 @@
     },
     { passive: true }
   );
-  el.dayCard.addEventListener(
+  el.dayHero.addEventListener(
     "touchend",
     (e) => {
       if (e.changedTouches.length !== 1) return;
